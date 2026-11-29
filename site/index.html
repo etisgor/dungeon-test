@@ -55,8 +55,8 @@ SOFTWARE.
   <link rel="icon" href="./icons/dungeon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icons/dungeon-192.png">
   <title>Dungeon</title>
-  <script type="module" crossorigin src="./assets/index-CI76peus.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-B-4N3BnK.css">
+  <script type="module" crossorigin src="./assets/index-CHGaz3yY.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-kfoxC1AO.css">
 </head>
 <body>
   <header class="masthead">
@@ -64,7 +64,7 @@ SOFTWARE.
     <div class="resources" aria-label="Party resources">
       <span class="resource"><span class="resource-icon gold-icon" aria-hidden="true">◉</span><span>Gold</span><strong id="gold">0</strong></span>
       <span class="resource"><span class="resource-icon soul-icon" aria-hidden="true">◇</span><span>Souls</span><strong id="souls">0</strong></span>
-      <span class="resource health-resource"><span class="resource-icon" aria-hidden="true">✦</span><span>Health</span><strong id="health">60 / 60</strong><span class="meter health-meter" aria-hidden="true"><span id="health-fill"></span></span></span>
+      <span class="resource health-resource"><span class="resource-icon" data-icon="health"></span><span class="visually-hidden">Health</span><strong id="health">60 / 60</strong><span class="meter health-meter" aria-hidden="true"><span id="health-fill"></span></span></span>
     </div>
     <button type="button" class="icon-button" id="follow" aria-label="Camera follows party" title="Camera follows party" aria-pressed="true"><span aria-hidden="true">◎</span></button>
   </header>
@@ -91,7 +91,6 @@ SOFTWARE.
       <button type="button" class="dock-button" id="level-editor" aria-label="Level editor" title="Level editor"><span aria-hidden="true">▦</span><small>Editor</small></button>
     </div>
   </main>
-  <div class="portrait-blocker" id="portrait-blocker" role="status"><div><span aria-hidden="true">↻</span><h1>Turn your device sideways</h1><p>Dungeon is designed for widescreen play.</p></div></div>
   <section class="editor-panel" id="editor-panel" hidden aria-label="Level editor controls">
     <header><strong>LEVEL EDITOR</strong><span id="editor-status">Saved</span><button type="button" id="editor-inspector-back" hidden>Tools</button><button type="button" id="editor-close" aria-label="Close editor">×</button></header>
     <div class="editor-actions"><button type="button" id="editor-undo">Undo</button><button type="button" id="editor-redo">Redo</button><button type="button" id="editor-floor-add">Add floor</button><button type="button" id="editor-floor-remove">Remove floor</button><button type="button" id="editor-tile-add">Add tile</button><button type="button" id="editor-tile-remove">Remove tile</button><button type="button" id="editor-test" class="primary-button">Test play</button><button type="button" id="editor-import">Import</button><button type="button" id="editor-export">Export</button></div>
@@ -105,18 +104,14 @@ SOFTWARE.
   <button type="button" class="editor-return" id="editor-return" hidden>Return to editor</button>
 
   <dialog class="sheet combat-sheet" id="combat-view" aria-labelledby="combat-title">
-    <div class="sheet-heading"><div><p class="chapter" id="combat-phase">Active encounter</p><h2 id="combat-title">Encounter</h2></div><button type="button" class="quiet-button" id="close-combat">World view</button></div>
-    <div id="arena" class="arena" aria-hidden="true"></div>
-    <div class="combat-health">
-      <div><span>Party</span><span id="party-vital">60 / 60</span><div class="meter health-meter"><div id="party-combat-fill"></div></div></div>
-      <div><span id="enemy-label">Enemy</span><span id="enemy-vital"></span><div class="meter enemy-meter"><div id="enemy-combat-fill"></div></div></div>
-    </div>
+    <div class="sheet-heading"><div><p class="chapter" id="combat-phase">Active encounter</p><h2 id="combat-title">Encounter</h2></div><button type="button" class="quiet-button icon-action" id="close-combat" data-icon="map" aria-label="World view" title="World view"></button></div>
+    <div id="arena" class="arena"></div>
     <p id="combat-message" class="combat-message" role="status"></p>
     <div class="combat-actions" id="combat-actions">
-      <button type="button" class="primary-button" id="brace">Brace</button>
-      <button type="button" class="quiet-button" id="combat-bandage">Use bandage</button>
-      <button type="button" class="quiet-button" id="combat-potion">Use potion</button>
-      <button type="button" class="quiet-button" id="mode">Assisted mode</button>
+      <button type="button" class="primary-button icon-action" id="brace" data-icon="brace" aria-label="Brace" title="Brace"></button>
+      <button type="button" class="quiet-button icon-action" id="combat-bandage" data-icon="bandage"><span class="combat-count"></span></button>
+      <button type="button" class="quiet-button icon-action" id="combat-potion" data-icon="potion"><span class="combat-count"></span></button>
+      <button type="button" class="quiet-button icon-action" id="mode"></button>
     </div>
     <button type="button" class="primary-button" id="loot-victory" hidden>Loot skeleton</button>
   </dialog>
