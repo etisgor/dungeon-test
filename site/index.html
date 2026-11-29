@@ -55,8 +55,8 @@ SOFTWARE.
   <link rel="icon" href="./icons/dungeon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icons/dungeon-192.png">
   <title>Dungeon</title>
-  <script type="module" crossorigin src="./assets/index-DrFNjyw7.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BFsvCMAE.css">
+  <script type="module" crossorigin src="./assets/index-ColkyJeD.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CwwUqAA3.css">
 </head>
 <body>
   <main class="shell">
@@ -76,7 +76,6 @@ SOFTWARE.
     <nav class="icon-dock" aria-label="Expedition tools">
       <button type="button" class="dock-button" id="inventory" aria-label="Character and inventory" title="Character and inventory"><span aria-hidden="true">♙</span><small>Character</small></button>
       <button type="button" class="dock-button" id="journal" aria-label="Journal and current objective" title="Journal and current objective"><span aria-hidden="true">▤</span><small>Journal</small></button>
-      <button type="button" class="dock-button" id="cargo" aria-label="Cargo and supplies" title="Cargo and supplies"><span aria-hidden="true">▣</span><small>Cargo</small></button>
       <button type="button" class="dock-button" id="follow" aria-label="Camera follows party" title="Camera follows party" aria-pressed="true"><span aria-hidden="true">◎</span><small>Follow</small></button>
       <button type="button" class="dock-button" id="help" aria-label="Settings and controls" title="Settings and controls"><span aria-hidden="true">⚙</span><small>Settings</small></button>
       <button type="button" class="dock-button" id="level-editor" aria-label="Level editor" title="Level editor"><span aria-hidden="true">▦</span><small>Editor</small></button>
@@ -117,10 +116,6 @@ SOFTWARE.
     <div class="sheet-heading"><h2 id="journal-title">Journal</h2><button type="button" class="quiet-button" id="close-journal">Close</button></div>
     <div id="journal-content"></div>
   </dialog>
-  <dialog class="sheet cargo-sheet" id="cargo-view" aria-labelledby="cargo-title">
-    <div class="sheet-heading"><h2 id="cargo-title">Cargo &amp; supplies</h2><button type="button" class="quiet-button" id="close-cargo">Close</button></div>
-    <div id="cargo-content"></div>
-  </dialog>
 
   <dialog class="sheet site-sheet" id="site-view" aria-labelledby="site-title">
     <div class="sheet-heading"><h2 id="site-title"></h2><button type="button" class="quiet-button" id="close-site">Close</button></div>
@@ -135,7 +130,7 @@ SOFTWARE.
       <div><dt>Inventory</dt><dd>Open Character. Drag an item to an equipment or backpack slot, or tap an item and then its destination.</dd></div>
       <div><dt>Journal</dt><dd>Open Journal for your current objective and expedition events.</dd></div>
       <div><dt>Combat</dt><dd>Attacks resolve automatically. In assisted mode, tap Brace to reduce the next hit. Consumables are also in Character.</dd></div>
-      <div><dt>Cargo</dt><dd>Bring unsecured cargo back to the portal to store it. Defeat sends the party to the portal and loses unsecured cargo.</dd></div>
+      <div><dt>Resources</dt><dd>Ore, pelts, and relics take backpack space. Manage them with the same inventory controls as other items.</dd></div>
     </dl>
     <section class="settings-actions" aria-label="Save and update">
       <div class="settings-heading"><h3>Expedition data</h3><span id="version-info" class="version-info"></span></div>
