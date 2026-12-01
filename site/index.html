@@ -55,8 +55,8 @@ SOFTWARE.
   <link rel="icon" href="./icons/dungeon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icons/dungeon-192.png">
   <title>Dungeon</title>
-  <script type="module" crossorigin src="./assets/index-UYoUcD8w.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CgwRtFH6.css">
+  <script type="module" crossorigin src="./assets/index-CPLDOkK5.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BxQyfVuX.css">
 </head>
 <body>
   <main class="shell">
@@ -78,20 +78,8 @@ SOFTWARE.
       <button type="button" class="dock-button" id="journal" aria-label="Journal and current objective" title="Journal and current objective"><span aria-hidden="true">▤</span><small>Journal</small></button>
       <button type="button" class="dock-button" id="follow" aria-label="Camera follows party" title="Camera follows party" aria-pressed="true"><span aria-hidden="true">◎</span><small>Follow</small></button>
       <button type="button" class="dock-button" id="help" aria-label="Settings and controls" title="Settings and controls"><span aria-hidden="true">⚙</span><small>Settings</small></button>
-      <button type="button" class="dock-button" id="level-editor" aria-label="Level editor" title="Level editor"><span aria-hidden="true">▦</span><small>Editor</small></button>
     </div>
   </main>
-  <section class="editor-panel" id="editor-panel" hidden aria-label="Level editor controls">
-    <header><strong>LEVEL EDITOR</strong><span id="editor-status">Saved</span><button type="button" id="editor-inspector-back" hidden>Tools</button><button type="button" id="editor-close" aria-label="Close editor">×</button></header>
-    <div class="editor-actions"><button type="button" id="editor-undo">Undo</button><button type="button" id="editor-redo">Redo</button><button type="button" id="editor-floor-add">Add floor</button><button type="button" id="editor-floor-remove">Remove floor</button><button type="button" id="editor-tile-add">Add tile</button><button type="button" id="editor-tile-remove">Remove tile</button><button type="button" id="editor-test" class="primary-button">Test play</button><button type="button" id="editor-import">Import</button><button type="button" id="editor-export">Export</button></div>
-    <div class="editor-fields">
-      <label>Tool<select id="editor-tool"><option value="select">Select</option><option value="portal">Place portal</option><option value="chest">Place crate/site</option><option value="enemy">Place monster</option><option value="recruit">Place character</option><option value="ore">Place ore site</option><option value="stair">Place staircase</option><option value="erase">Erase site</option></select></label>
-      <label>Floor<select id="editor-floor"></select></label><label>Selected site<select id="editor-site"></select></label>
-    </div>
-    <div class="editor-inspector" id="editor-inspector"></div>
-    <input type="file" id="editor-file" accept="application/json,.json" hidden>
-  </section>
-  <button type="button" class="editor-return" id="editor-return" hidden>Return to editor</button>
 
   <dialog class="sheet combat-sheet" id="combat-view" aria-labelledby="combat-title">
     <div class="sheet-heading"><div><p class="chapter" id="combat-phase">Active encounter</p><h2 id="combat-title">Encounter</h2></div><button type="button" class="quiet-button icon-action" id="close-combat" data-icon="map" aria-label="World view" title="World view"></button></div>
