@@ -1,6 +1,9 @@
 name: Deploy Dungeon to GitHub Pages
 
 on:
+  pull_request:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml']
   push:
     branches: [main]
   workflow_dispatch:
@@ -13,44 +16,972 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Verify the public build
+      - name: Bind recovery PR to the authorized public trees
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          test -z "$(find site -type l -print)"
+          test "${GITHUB_REPOSITORY,,}" = etisgor/dungeon-test
+          test "${HEAD_REPO,,}" = etisgor/dungeon-test
+          test "$BASE_SHA" = 4b9296c14cbd60aed0f4b6c65c39bb1a00c4b40c
+          test "$(git rev-parse "$BASE_SHA:site")" = abe3d9dc80934810a4a13c6e652c7e409674d6a6
+          test "$(git rev-parse "$HEAD_SHA:site")" = b05d586e1b25bf072dbb3dab903ded64e479b368
+          test "$(git rev-parse HEAD:site)" = b05d586e1b25bf072dbb3dab903ded64e479b368
+          git diff --exit-code 3f41dd6707a24bed5055291153573b3159828ba0 -- . ':(exclude).github/workflows/pages.yml'
+          printf 'Runner %s %s, Node %s, npm %s\n' "$ImageOS" "$ImageVersion" "$(node -v)" "$(npm -v)"
+      - name: Verify launcher, catalogue, package library and exact inventory
+        env:
+          SITE_ROOT: site
+        run: |
+          cat > "$RUNNER_TEMP/dungeon-public-validator.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { lstatSync, readFileSync, readdirSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+          const safePath = value => typeof value === 'string' && value.length < 240 && !value.startsWith('/')
+            && !value.includes('\\') && !value.includes(':') && !value.includes('%')
+            && value.split('/').every(part => part && part !== '.' && part !== '..');
+          function inventory(root, directory, prefix = '') {
+            const paths = [];
+            for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
+              const path = prefix ? prefix + '/' + entry.name : entry.name;
+              const full = join(root, directory, entry.name);
+              const info = lstatSync(full);
+              assert.ok(!info.isSymbolicLink(), 'Symlink rejected: ' + path);
+              if (info.isDirectory()) {
+                assert.ok(['assets', 'icons', 'releases'].includes(path.split('/')[0]), 'Unexpected directory: ' + path);
+                paths.push(...inventory(root, path, path));
+              } else {
+                assert.ok(info.isFile(), 'Non-file entry rejected: ' + path);
+                paths.push(path);
+              }
+            }
+            return paths.sort();
+          }
+          function exactKeys(value, expected, name) {
+            assert.deepEqual(Object.keys(value).sort(), [...expected].sort(), name + ' schema keys');
+          }
+          export function verify(root) {
+            const siteRoot = root;
+            assert.ok(lstatSync(root).isDirectory(), 'Site root must be a real directory');
+            const paths = inventory(root, '');
+            assert.deepEqual(readdirSync(siteRoot).sort(), [
+              'assets', 'catalogue.json', 'icons', 'index.html', 'launcher-manifest.json', 'manifest.webmanifest', 'releases', 'worker.js',
+            ]);
+            const manifest = JSON.parse(readFileSync(join(siteRoot, 'launcher-manifest.json'), 'utf8'));
+            exactKeys(manifest, ['schema', 'version', 'entry', 'webManifest', 'budgetBytes', 'totalBytes', 'packages', 'files', 'artifact'], 'launcher manifest');
+            assert.equal(manifest.schema, 1);
+            assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+            assert.equal(manifest.entry, 'index.html');
+            assert.equal(manifest.webManifest, 'manifest.webmanifest');
+            assert.ok(manifest.budgetBytes > 0 && manifest.budgetBytes <= 900 * 1024 * 1024, 'Documented 900 MiB budget exceeded');
+            assert.ok(manifest.totalBytes > 0 && manifest.totalBytes <= manifest.budgetBytes);
+            const allowed = path => ['catalogue.json', 'index.html', 'launcher-manifest.json', 'manifest.webmanifest', 'worker.js'].includes(path)
+              || /^assets\/index-[A-Za-z0-9_-]+\.(?:js|css)$/.test(path)
+              || /^icons\/dungeon-(?:192|512|maskable-512)\.png$/.test(path)
+              || /^releases\/[a-z0-9][a-z0-9._+-]{0,79}\/(?:index\.html|release\.json|manifest\.webmanifest|assets\/[A-Za-z0-9_-]+\.(?:js|css)|icons\/dungeon-(?:192|512|maskable-512)\.png)$/.test(path);
+            assert.ok(paths.every(allowed), 'Compiled file allowlist rejected a path');
+            const actual = paths.filter(path => path !== 'launcher-manifest.json');
+            assert.deepEqual(manifest.files.map(file => file.path), actual, 'Site inventory must be exact and sorted');
+            for (const file of manifest.files) {
+              exactKeys(file, ['path', 'size', 'sha256'], 'inventory entry');
+              assert.ok(safePath(file.path));
+              const bytes = readFileSync(join(root, file.path));
+              assert.equal(bytes.length, file.size, 'Size mismatch: ' + file.path);
+              assert.equal(sha(bytes), file.sha256, 'Digest mismatch: ' + file.path);
+              assert.ok(!file.path.endsWith('.map') && !/^(?:src|test|verification|scripts)\//.test(file.path), 'Source or map file rejected: ' + file.path);
+              assert.ok(!file.path.includes('private') && !file.path.includes('.artifacts'), 'Private evidence rejected');
+            }
+            assert.equal(manifest.files.reduce((sum, file) => sum + file.size, 0), manifest.totalBytes);
+            assert.equal(sha(Buffer.from(JSON.stringify(manifest.files))), manifest.artifact);
+            assert.ok(manifest.totalBytes < 1024 * 1024 * 1024, 'GitHub Pages 1 GiB limit exceeded');
+            assert.ok(manifest.files.filter(file => /^assets\/index-[A-Za-z0-9_-]+\.js$/.test(file.path)).length >= 2);
+            assert.ok(manifest.files.some(file => /^assets\/index-[A-Za-z0-9_-]+\.css$/.test(file.path)));
+
+            const icons = ['dungeon-192.png', 'dungeon-512.png', 'dungeon-maskable-512.png'];
+            assert.deepEqual(readdirSync(join(siteRoot, 'icons')).sort(), icons);
+            const pwa = JSON.parse(readFileSync(join(siteRoot, 'manifest.webmanifest'), 'utf8'));
+            assert.equal(pwa.name, 'Dungeon');
+            assert.equal(pwa.id, './', 'PWA identity changed');
+            assert.equal(pwa.start_url, './');
+            assert.equal(pwa.scope, './');
+            assert.equal(pwa.display, 'standalone');
+            assert.equal(pwa.orientation, 'landscape');
+            assert.deepEqual(pwa.icons.map(icon => icon.src).sort(), icons.map(icon => 'icons/' + icon).sort());
+            const html = readFileSync(join(siteRoot, 'index.html'), 'utf8');
+            assert.match(html, /Expedition library/);
+            assert.doesNotMatch(html, /src="\/?src\/main\.js/);
+
+            const catalogue = JSON.parse(readFileSync(join(siteRoot, 'catalogue.json'), 'utf8'));
+            exactKeys(catalogue, ['schema', 'latestId', 'packages'], 'catalogue');
+            assert.equal(catalogue.schema, 1);
+            assert.ok(Array.isArray(catalogue.packages) && catalogue.packages.length >= 2 && catalogue.packages.length <= 100);
+            const ids = new Set();
+            const versions = new Set();
+            const packagePaths = [];
+            for (const item of catalogue.packages) {
+              exactKeys(item, ['id', 'version', 'manifest', 'manifestSize', 'sha256', 'bytes'], 'catalogue package');
+              assert.match(item.id, /^[a-z0-9][a-z0-9._+-]{0,79}$/);
+              assert.ok(!ids.has(item.id), 'Duplicate package ID');
+              assert.match(item.version, /^\d+\.\d+\.\d+(?:\+[A-Za-z0-9.-]+)?$/);
+              assert.ok(!versions.has(item.version), 'Duplicate package version');
+              assert.equal(item.manifest, 'releases/' + item.id + '/release.json', 'Invalid manifest path');
+              assert.ok(Number.isSafeInteger(item.manifestSize) && item.manifestSize > 0 && item.manifestSize <= 1024 * 1024);
+              assert.ok(Number.isSafeInteger(item.bytes) && item.bytes > 0 && item.bytes <= 250 * 1024 * 1024);
+              const encoded = readFileSync(join(root, item.manifest));
+              assert.equal(encoded.length, item.manifestSize);
+              assert.equal(sha(encoded), item.sha256, 'Package manifest digest mismatch: ' + item.id);
+              const release = JSON.parse(encoded);
+              exactKeys(release, ['schema', 'id', 'version', 'entry', 'webManifest', 'bytesLabel', 'bytes', 'saveFormat', 'compatibleSaveFormats', 'provenance', 'files'], 'release manifest');
+              assert.equal(release.schema, 1);
+              assert.equal(release.id, item.id);
+              assert.equal(release.version, item.version);
+              assert.equal(release.entry, 'index.html');
+              assert.equal(release.webManifest, 'manifest.webmanifest');
+              assert.equal(release.bytes, item.bytes);
+              assert.match(release.saveFormat, /^dungeon-expedition-v\d+$/);
+              assert.ok(Array.isArray(release.compatibleSaveFormats) && release.compatibleSaveFormats.includes(release.saveFormat));
+              assert.ok(release.provenance && typeof release.provenance.kind === 'string');
+              assert.ok(Array.isArray(release.files) && release.files.length > 0 && release.files.length <= 300);
+              const seen = new Set();
+              let bytesTotal = 0;
+              for (const file of release.files) {
+                exactKeys(file, ['path', 'size', 'sha256'], 'package inventory entry');
+                assert.ok(safePath(file.path) && !seen.has(file.path));
+                seen.add(file.path);
+                assert.ok(Number.isSafeInteger(file.size) && file.size >= 0 && /^[a-f0-9]{64}$/.test(file.sha256));
+                const bytes = readFileSync(join(root, 'releases', item.id, file.path));
+                assert.equal(bytes.length, file.size, 'Package file size mismatch: ' + item.id + '/' + file.path);
+                assert.equal(sha(bytes), file.sha256, 'Package file digest mismatch: ' + item.id + '/' + file.path);
+                bytesTotal += bytes.length;
+                packagePaths.push('releases/' + item.id + '/' + file.path);
+              }
+              assert.ok(seen.has(release.entry) && seen.has(release.webManifest));
+              assert.equal(bytesTotal, item.bytes);
+              const packageDirectory = 'releases/' + item.id;
+              const actualPackage = inventory(root, packageDirectory, packageDirectory).map(path => path.slice(packageDirectory.length + 1));
+              assert.deepEqual(actualPackage, [...seen, 'release.json'].sort(), 'Package exact inventory mismatch: ' + item.id);
+              assert.ok(!actualPackage.some(path => /(?:^|\/)worker\.js$/.test(path)), 'Nested service worker rejected: ' + item.id);
+              const entry = readFileSync(join(root, packageDirectory, release.entry), 'utf8');
+              assert.match(entry, /assets\/index-[A-Za-z0-9_-]+\.js/);
+              const launcherChunk = release.files.find(file => /^assets\/index-[A-Za-z0-9_-]+\.js$/.test(file.path));
+              assert.ok(launcherChunk);
+              assert.match(readFileSync(join(root, packageDirectory, launcherChunk.path), 'utf8'), /not controlled by the Dungeon release worker/);
+              ids.add(item.id); versions.add(item.version);
+            }
+            assert.ok(ids.has(catalogue.latestId), 'Unknown catalogue latest package');
+            assert.deepEqual(manifest.packages, [...ids].sort());
+            assert.deepEqual(paths.filter(path => path.startsWith('releases/')).sort(),
+              [...packagePaths, ...catalogue.packages.map(item => item.manifest)].sort(), 'Unreferenced or missing package file');
+
+            const worker = readFileSync(join(siteRoot, 'worker.js'), 'utf8');
+            const match = worker.match(/^const release = (\{[^\n]+\});$/m);
+            assert.ok(match, 'Root worker identity missing');
+            const workerRelease = JSON.parse(match[1]);
+            assert.equal(workerRelease.version, manifest.version);
+            assert.equal(workerRelease.migrationId, catalogue.latestId);
+            const rootFiles = [];
+            for (const path of paths.filter(path => !path.startsWith('releases/') && path !== 'worker.js' && path !== 'launcher-manifest.json')) {
+              const bytes = readFileSync(join(root, path));
+              rootFiles.push({ path, size: bytes.length, sha256: sha(bytes) });
+            }
+            assert.deepEqual(workerRelease.files, rootFiles, 'Worker route inventory mismatch');
+            assert.equal(workerRelease.key, sha(Buffer.from(JSON.stringify(rootFiles))));
+            assert.match(worker, /redirect:\s*'error'/);
+            assert.match(worker, /self\.skipWaiting\(\)/);
+            assert.doesNotMatch(worker, /clients\.matchAll/);
+            return { manifest, catalogue, workerRelease };
+          }
+
+          export function verifyRetained(previous, current, previousRoot, currentRoot) {
+            for (const entry of previous.catalogue.packages) {
+              const retained = current.catalogue.packages.find(item => item.id === entry.id);
+              assert.deepEqual(retained, entry, 'Retained catalogue entry changed: ' + entry.id);
+              const prefix = 'releases/' + entry.id + '/';
+              for (const { path } of previous.manifest.files.filter(file => file.path.startsWith(prefix))) {
+                assert.deepEqual(readFileSync(join(currentRoot, path)), readFileSync(join(previousRoot, path)), 'Retained package bytes changed: ' + path);
+              }
+            }
+          }
+          JS
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { pathToFileURL } from 'node:url';
+          const { verify } = await import(pathToFileURL(process.env.RUNNER_TEMP + '/dungeon-public-validator.mjs'));
+          const { manifest, workerRelease } = verify(process.env.SITE_ROOT);
+          if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
+            assert.equal(manifest.version, '0.1.20');
+            assert.equal(manifest.artifact, '2ac33ddffe3796c9e898bc2bd51cbfe7c422c88bc4eba89c39da3f53e8d1c03f');
+            assert.equal(manifest.files.length, 31);
+            assert.equal(manifest.totalBytes, 4059682);
+          }
+          console.log(JSON.stringify({ artifact: manifest.artifact, version: manifest.version, workerKey: workerRelease.key, count: manifest.files.length, bytes: manifest.totalBytes }));
+          JS
+      - name: Verify the exact prior public release and legacy client assets
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ]; then BASE_SHA="$(git rev-parse HEAD^)"; fi
+          export BASE_SHA
+          mkdir -p "$RUNNER_TEMP/legacy-site"
+          git archive "$BASE_SHA" site | tar -x -C "$RUNNER_TEMP/legacy-site"
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import { createHash } from 'node:crypto';
-          import { readFileSync, readdirSync } from 'node:fs';
-          const root = 'site/';
-          const assets = readdirSync(root + 'assets');
-          assert.ok(assets.length && assets.every(file => /^index-[A-Za-z0-9_-]+\.(?:css|js)$/.test(file)));
-          const icons = ['dungeon-192.png', 'dungeon-512.png', 'dungeon-maskable-512.png'];
-          assert.deepEqual(readdirSync(root).sort(), ['assets', 'icons', 'index.html', 'manifest.webmanifest', 'worker.js']);
-          assert.deepEqual(readdirSync(root + 'icons').sort(), icons);
-          const manifest = JSON.parse(readFileSync(root + 'manifest.webmanifest', 'utf8'));
-          assert.equal(manifest.start_url, './');
-          assert.equal(manifest.scope, './');
-          assert.equal(manifest.display, 'standalone');
-          const worker = readFileSync(root + 'worker.js', 'utf8');
-          const release = JSON.parse(worker.match(/^const release = (.*);/)[1]);
-          assert.match(release.version, /^\d+\.\d+\.\d+$/);
-          const paths = ['index.html', 'manifest.webmanifest', ...icons.map(file => 'icons/' + file), ...assets.map(file => 'assets/' + file)].sort();
-          assert.deepEqual(release.files.map(([path]) => path).sort(), paths);
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { existsSync } from 'node:fs';
+          import { pathToFileURL } from 'node:url';
+          const { verify, verifyRetained } = await import(pathToFileURL(process.env.RUNNER_TEMP + '/dungeon-public-validator.mjs'));
+          const sha = bytes => createHash('sha256').update(bytes).digest('base64');
+          const legacy = process.env.RUNNER_TEMP + '/legacy-site/site';
+          const current = 'site';
+          if (existsSync(join(legacy, 'launcher-manifest.json'))) {
+            verifyRetained(verify(legacy), verify(current), legacy, current);
+            console.log('Verified the previously published library and retained catalogue entries and package bytes.');
+            process.exit(0);
+          }
+          assert.equal(process.env.BASE_SHA, '4b9296c14cbd60aed0f4b6c65c39bb1a00c4b40c');
+          const worker = readFileSync(join(legacy, 'worker.js'), 'utf8');
+          const match = worker.match(/^const release = (\{[^\n]+\});$/m);
+          assert.ok(match);
+          const release = JSON.parse(match[1]);
+          assert.equal(release.version, '0.1.19');
+          assert.equal(release.key, createHash('sha256').update(JSON.stringify(release.files)).digest('hex'));
           for (const [path, integrity] of release.files) {
-            assert.equal(integrity, 'sha256-' + createHash('sha256').update(readFileSync(root + path)).digest('base64'), path);
+            const bytes = readFileSync(join(legacy, path));
+            assert.equal('sha256-' + sha(bytes), integrity, 'Prior public bytes changed: ' + path);
+            if (path.startsWith('assets/')) assert.deepEqual(readFileSync(join(current, path)), bytes, 'Legacy client asset was not retained: ' + path);
+          }
+          console.log('Verified original 0.1.19 worker inventory and byte-identical retained assets.');
+          JS
+      - name: Run negative controls with the complete publication validator
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { pathToFileURL } from 'node:url';
+          const { verify, verifyRetained } = await import(pathToFileURL(process.env.RUNNER_TEMP + '/dungeon-public-validator.mjs'));
+          const published = verify('site');
+          const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+          const file = published.manifest.files.find(item => /^assets\/.*\.js$/.test(item.path));
+          const latest = published.catalogue.packages.find(item => item.id === published.catalogue.latestId);
+          const directory = mkdtempSync(join(process.env.RUNNER_TEMP, 'dungeon-controls-'));
+          const copy = join(directory, 'site');
+          const json = path => JSON.parse(readFileSync(join(copy, path)));
+          const put = (path, value) => writeFileSync(join(copy, path), JSON.stringify(value, null, 2) + '\n');
+          const identity = path => {
+            const bytes = readFileSync(join(copy, path));
+            return { path, size: bytes.length, sha256: hash(bytes) };
+          };
+          function reindex(...paths) {
+            const manifest = json('launcher-manifest.json');
+            for (const path of paths) manifest.files = [...manifest.files.filter(file => file.path !== path), identity(path)];
+            manifest.files.sort((a, b) => a.path < b.path ? -1 : a.path === b.path ? 0 : 1);
+            manifest.totalBytes = manifest.files.reduce((sum, file) => sum + file.size, 0);
+            manifest.artifact = hash(JSON.stringify(manifest.files));
+            put('launcher-manifest.json', manifest);
+          }
+          function changeCatalogue(change, coherent = false) {
+            const catalogue = json('catalogue.json');
+            change(catalogue);
+            put('catalogue.json', catalogue);
+            reindex('catalogue.json');
+            if (coherent) {
+              const path = join(copy, 'worker.js');
+              const source = readFileSync(path, 'utf8');
+              const line = source.match(/^const release = (\{[^\n]+\});$/m);
+              const release = JSON.parse(line[1]);
+              release.files = release.files.map(file => file.path === 'catalogue.json' ? identity(file.path) : file);
+              release.key = hash(JSON.stringify(release.files));
+              writeFileSync(path, source.replace(line[0], 'const release = ' + JSON.stringify(release) + ';'));
+              reindex('worker.js');
+            }
+          }
+          const controls = [
+            ['unlisted compiled file', () => writeFileSync(join(copy, 'assets/index-extra.js'), ''), /Site inventory/],
+            ['inventoried confidential path', () => {
+              writeFileSync(join(copy, 'assets/private-report.json'), '{}');
+              reindex('assets/private-report.json');
+            }, /allowlist/],
+            ['inventoried source map', () => {
+              writeFileSync(join(copy, 'assets/index-extra.js.map'), '{}');
+              reindex('assets/index-extra.js.map');
+            }, /allowlist/],
+            ['symlink', () => symlinkSync('index.html', join(copy, 'symlink.js')), /Symlink/],
+            ['missing file', () => rmSync(join(copy, file.path)), /Site inventory/],
+            ['same-length corrupt file', () => {
+              const bytes = readFileSync(join(copy, file.path));
+              bytes[0] ^= 1;
+              writeFileSync(join(copy, file.path), bytes);
+            }, /Digest mismatch/],
+            ['invalid schema', () => changeCatalogue(value => { value.schema = 2; }), /1/],
+            ['traversal', () => changeCatalogue(value => { value.packages[0].manifest = '../release.json'; }), /Invalid manifest path/],
+            ['cross-origin manifest', () => changeCatalogue(value => { value.packages[0].manifest = 'https://example.invalid/release.json'; }), /Invalid manifest path/],
+            ['unknown latest', () => changeCatalogue(value => { value.latestId = 'unknown'; }), /Unknown catalogue latest/],
+            ['duplicate ID', () => changeCatalogue(value => { value.packages[1].id = value.packages[0].id; }), /Duplicate package ID/],
+            ['duplicate version', () => changeCatalogue(value => { value.packages[1].version = value.packages[0].version; }), /Duplicate package version/],
+            ['package manifest digest', () => changeCatalogue(value => { value.packages[0].sha256 = '0'.repeat(64); }), /Package manifest digest/],
+            ['invalid PWA identity', () => {
+              put('manifest.webmanifest', { ...json('manifest.webmanifest'), id: '/changed/' });
+              reindex('manifest.webmanifest');
+            }, /PWA identity/],
+            ['coherently rehashed retained manifest', () => {
+              const release = json(latest.manifest);
+              release.bytesLabel += ' changed';
+              put(latest.manifest, release);
+              const file = identity(latest.manifest);
+              reindex(latest.manifest);
+              changeCatalogue(value => Object.assign(value.packages.find(item => item.id === latest.id), { sha256: file.sha256, manifestSize: file.size }), true);
+            }, /Retained catalogue entry changed/],
+          ];
+          try {
+            verifyRetained(published, published, 'site', 'site');
+            for (const [name, mutate, expected] of controls) {
+              rmSync(copy, { recursive: true, force: true });
+              cpSync('site', copy, { recursive: true });
+              mutate();
+              assert.throws(() => verifyRetained(published, verify(copy), 'site', copy), expected, name);
+              console.log('PASS reject ' + name);
+            }
+          } finally { rmSync(directory, { recursive: true, force: true }); }
+          JS
+      - name: Install the pinned protected browser
+        run: |
+          npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund --prefix "$RUNNER_TEMP/dungeon-browser" playwright@1.65.1
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/dungeon-browsers" "$RUNNER_TEMP/dungeon-browser/node_modules/.bin/playwright" install chromium --no-shell
+      - name: Qualify Chromium and verify the authorized compiled releases
+        env:
+          LEGACY_SITE: ${{ runner.temp }}/legacy-site/site
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/dungeon-browsers
+          PLAYWRIGHT_PACKAGE: ${{ runner.temp }}/dungeon-browser/node_modules/playwright/index.mjs
+        run: |
+          cat > "$RUNNER_TEMP/dungeon-public-browser.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { readFileSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
+          import { createServer } from 'node:http';
+          import { extname, join, dirname } from 'node:path';
+          import { pathToFileURL } from 'node:url';
+
+          const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_PACKAGE).href);
+          const tool = JSON.parse(readFileSync(join(dirname(process.env.PLAYWRIGHT_PACKAGE), 'package.json')));
+          assert.equal(tool.version, '1.65.1');
+          const binary = chromium.executablePath();
+          assert.match(binary, /\/chromium-1255\/chrome-linux64\/chrome$/);
+          assert.match(execFileSync(binary, ['--version'], { encoding: 'utf8' }), /\b159\.0\.8154\.6\b/);
+          assert.notEqual(process.getuid(), 0);
+          assert.ok(process.env.DISPLAY, 'Headed execution requires an X display');
+          const browser = await chromium.launch({
+            channel: 'chromium', headless: false, chromiumSandbox: true, timeout: 20000,
+            ignoreDefaultArgs: ['--unsafely-disable-devtools-self-xss-warnings', '--enable-unsafe-swiftshader'],
+          });
+          let server;
+          try {
+            assert.equal(browser.version(), '159.0.8154.6');
+            const processes = [];
+            for (const pid of readdirSync('/proc').filter(name => /^\d+$/.test(name))) {
+              try {
+                const argv = readFileSync('/proc/' + pid + '/cmdline', 'utf8').split('\0').filter(Boolean);
+                if (argv[0] === binary && argv.includes('--remote-debugging-pipe')) {
+                  processes.push({ executable: readlinkSync('/proc/' + pid + '/exe'), argv });
+                }
+              } catch (error) {
+                if (!['ENOENT', 'ESRCH', 'EACCES'].includes(error.code)) throw error;
+              }
+            }
+            assert.equal(processes.length, 1);
+            assert.equal(processes[0].executable, realpathSync(binary));
+            assert.ok(!processes[0].argv.some(arg => /^--(?:no-sandbox|disable-(?:setuid|namespace|seccomp-filter|gpu)-sandbox|headless)(?:=|$)/.test(arg)));
+            const preflight = await browser.newPage();
+            await preflight.goto('chrome://sandbox');
+            const sandbox = await preflight.locator('body').innerText();
+            assert.match(sandbox, /You are adequately sandboxed/);
+            await preflight.close();
+            console.log(JSON.stringify({ check: 'protected Chromium', version: browser.version(), revision: 1255, executable: processes[0].executable, argv: processes[0].argv, sandbox }));
+
+            const root = 'site';
+            const baseline = process.env.LEGACY_SITE;
+            const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+            const catalogue = JSON.parse(readFileSync(join(root, 'catalogue.json')));
+            const latest = catalogue.packages.find(item => item.id === catalogue.latestId);
+            const recovery = catalogue.packages.find(item => item.version.startsWith('0.1.19+'));
+            const rootMeta = JSON.parse(readFileSync(join(root, 'worker.js'), 'utf8').match(/^const release = (.*);$/m)[1]);
+            const priorMeta = JSON.parse(readFileSync(join(baseline, 'worker.js'), 'utf8').match(/^const release = (.*);$/m)[1]);
+            const packageFiles = new Map(catalogue.packages.map(item => [item.id, JSON.parse(readFileSync(join(root, item.manifest))).files]));
+            const faults = new Map();
+            const requests = new Map();
+            const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+            let serveLegacy = false;
+            server = createServer((req, res) => {
+              const path = new URL(req.url, 'http://127.0.0.1').pathname;
+              const send = (code, body, type = 'text/plain') => {
+                res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+                res.end(req.method === 'HEAD' ? undefined : body);
+              };
+              if (!['GET', 'HEAD'].includes(req.method) || !path.startsWith('/app/')) return send(404, 'Absent');
+              const file = path.slice(5) || 'index.html';
+              if (!file.split('/').every(part => /^[a-zA-Z0-9_.+-]+$/.test(part) && part !== '.' && part !== '..')) return send(404, 'Absent');
+              requests.set(file, (requests.get(file) ?? 0) + 1);
+              const fault = faults.get(file);
+              const type = types[extname(file)];
+              if (fault === 'missing') return send(404, 'Absent');
+              if (fault === 'corrupt') return send(200, 'Deliberately invalid response', type);
+              if (fault === 'interrupted') { req.socket.destroy(); return; }
+              if (fault === 'stall') return;
+              let bytes;
+              try { bytes = readFileSync(join(serveLegacy ? baseline : root, file)); }
+              catch { return send(404, 'Absent'); }
+              if (typeof fault === 'function') return fault(() => send(200, bytes, type));
+              send(200, bytes, type);
+            });
+            await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+            const origin = 'http://127.0.0.1:' + server.address().port;
+            const base = origin + '/app/';
+            const saveKey = 'dungeon-expedition-save-v3';
+            const backupKey = 'dungeon-expedition-save-backup';
+            const pkgPath = item => 'releases/' + item.id + '/';
+            const asset = item => pkgPath(item) + packageFiles.get(item.id).find(file => /^assets\/main-.*\.js$/.test(file.path)).path;
+            const cacheName = item => 'dungeon-package:' + item.id + ':' + item.sha256;
+            const canvas = page => page.locator('#world canvas');
+            const radio = (page, item) => page.locator('label.release-option').filter({ has: page.getByText('Version ' + item.version, { exact: true }) }).locator('input');
+            const waitText = async (page, selector, prefix) => page.waitForFunction(([id, text]) => document.querySelector(id)?.textContent.includes(text), [selector, prefix]);
+            const workerStatus = async (page, payload) => page.evaluate(data => new Promise((resolve, reject) => {
+              const channel = new MessageChannel();
+              const timer = setTimeout(() => reject(new Error('Worker reply timed out')), 10000);
+              channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data); };
+              navigator.serviceWorker.controller.postMessage(data, [channel.port2]);
+            }), payload);
+            const library = async page => {
+              const response = await page.goto(base);
+              assert.equal(response.status(), 200);
+              await waitText(page, '#launcher-status', 'Release library ready.');
+              assert.equal(await canvas(page).count(), 0);
+              await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+              assert.deepEqual(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(reg => [reg.scope, reg.active?.scriptURL])), [[base, base + 'worker.js']]);
+              const worker = await workerStatus(page, { type: 'upgrade-status' });
+              assert.equal(worker.key, rootMeta.key);
+            };
+            const choose = async (page, item) => radio(page, item).check();
+            const start = async page => page.locator('#play-release').click();
+            const game = async (page, item) => {
+              await canvas(page).waitFor({ state: 'visible' });
+              assert.equal(new URL(page.url()).pathname, '/app/' + pkgPath(item) + 'index.html');
+              assert.equal((await page.locator('#version-info').textContent()).trim(), 'Version ' + item.version);
+              assert.equal(await page.evaluate(() => navigator.serviceWorker.controller.scriptURL), base + 'worker.js');
+              const result = await workerStatus(page, { type: 'status', id: item.id });
+              assert.deepEqual([result.ready, result.version, result.sha256], [true, item.version, item.sha256]);
+              const expected = packageFiles.get(item.id).find(file => pkgPath(item) + file.path === asset(item));
+              const servedDigest = await page.evaluate(async url => {
+              const response = await fetch(url);
+              if (!response.ok) throw new Error('Could not read the exact loaded asset: ' + response.status);
+              const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+              return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+            }, base + asset(item));
+            assert.equal(servedDigest, expected.sha256);
+              const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname));
+              assert.ok(loaded.some(path => path === '/app/' + asset(item)));
+              assert.ok(loaded.filter(path => path.startsWith('/app/releases/')).every(path => path.startsWith('/app/' + pkgPath(item))));
+            };
+            const routeResponse = async (page, item) => {
+              const response = await page.waitForResponse(response => {
+                const request = response.request();
+                return request.isNavigationRequest() && new URL(response.url()).pathname === '/app/' + pkgPath(item) + 'index.html';
+              }, { timeout: 10000 });
+              await page.waitForURL(response.url(), { waitUntil: 'domcontentloaded', timeout: 10000 });
+              return response;
+            };
+            const play = async (page, item) => {
+              await choose(page, item);
+              const [response] = await Promise.all([routeResponse(page, item), start(page)]);
+              assert.equal(response.status(), 200, 'Selected package navigation returned ' + response.status() + ' fromServiceWorker=' + response.fromServiceWorker() + ' at ' + response.url());
+              await game(page, item);
+            };
+            const marker = (page, item) => page.evaluate(async name => {
+              if (!(await caches.keys()).includes(name)) return null;
+              return (await (await caches.open(name)).match(new URL('/app/.ready', location.href)))?.headers.get('X-Dungeon-Package') ?? null;
+            }, cacheName(item));
+            const storage = page => page.evaluate(keys => keys.map(key => localStorage.getItem(key)), [saveKey, backupKey]);
+            const seen = async (file, before) => {
+              const end = Date.now() + 10000;
+              while ((requests.get(file) ?? 0) <= before) {
+                assert.ok(Date.now() < end, 'Fixture did not observe request for ' + file);
+                await new Promise(resolve => setTimeout(resolve, 50));
+              }
+            };
+            const pageErrors = [];
+            function observe(page) { page.on('pageerror', error => pageErrors.push(error.message)); }
+            const cases = [];
+            async function probe(name, options, run) {
+              const started = Date.now();
+              const contexts = [];
+              const create = async settings => {
+                const context = await browser.newContext(settings);
+                context.setDefaultTimeout(12000);
+                context.setDefaultNavigationTimeout(30000);
+                await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+                contexts.push(context);
+                return context;
+              };
+              try {
+                const context = await create(options);
+                const detail = await run(context, create);
+                cases.push({ name, outcome: 'pass', ms: Date.now() - started, detail });
+              } catch (error) {
+                cases.push({ name, outcome: 'fail', ms: Date.now() - started, failure: error.stack });
+              } finally {
+                console.log(JSON.stringify(cases.at(-1)));
+                await Promise.all(contexts.map(context => context.close()));
+                serveLegacy = false;
+                faults.clear();
+                requests.clear();
+              }
+            }
+            const within = (box, size) => assert.ok(box && box.width > 0 && box.height > 0 && box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width + 1 && box.y + box.height <= size.height + 1);
+            const compact = { width: 640, height: 320 };
+            const wide = { width: 932, height: 383 };
+            await probe('cold selected navigation and exact worker route diagnosis', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              const responses = [];
+              for (const item of [latest, recovery]) {
+                await choose(page, item);
+                const [requested] = await Promise.all([routeResponse(page, item), start(page)]);
+                const entry = base + pkgPath(item) + 'index.html';
+                const plain = await page.evaluate(async url => {
+                  const response = await fetch(url);
+                  return { status: response.status, text: await response.text() };
+                }, entry);
+                const stored = await marker(page, item);
+                const expected = packageFiles.get(item.id).find(file => file.path === 'index.html');
+                assert.equal(stored, item.sha256);
+                if (plain.status === 200) assert.equal(sha(plain.text), expected.sha256);
+                const result = {
+                  release: item.version, requestedUrl: requested.url(), status: requested.status(),
+                  fromServiceWorker: requested.fromServiceWorker(), plainStatus: plain.status, readyMarker: stored,
+                  bodyWhenFailed: requested.ok() ? null : (await requested.text()).slice(0, 200),
+                };
+                console.log(JSON.stringify({ check: 'selected package actual navigation', ...result }));
+                responses.push(result);
+                await library(page);
+              }
+              assert.ok(responses.every(response => response.status === 200), 'Verified entries with launcher query did not load: ' + JSON.stringify(responses));
+            });
+            await probe('cached offline launcher and selected worker readiness without gameplay', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              await choose(page, recovery);
+              assert.equal((await workerStatus(page, { type: 'prepare', id: recovery.id })).ready, true);
+              await context.setOffline(true);
+              await library(page);
+              assert.equal(await radio(page, recovery).isChecked(), true);
+              assert.match(await page.locator('#play-release').textContent(), /^Play version/);
+              assert.equal((await workerStatus(page, { type: 'status', id: recovery.id })).sha256, recovery.sha256);
+              const [response] = await Promise.all([routeResponse(page, recovery), start(page)]);
+              return { readyMarker: recovery.sha256, navigationStatus: response.status(), fromServiceWorker: response.fromServiceWorker() };
+            });
+            await probe('cold shared preparation, versions and separate profiles without gameplay', {}, async (context, create) => {
+              const one = await context.newPage();
+              const two = await context.newPage();
+              await Promise.all([library(one), library(two)]);
+              const [first, second] = await Promise.all([one, two].map(page => workerStatus(page, { type: 'prepare', id: latest.id })));
+              assert.deepEqual([first.sha256, second.sha256], [latest.sha256, latest.sha256]);
+              assert.equal(requests.get(asset(latest)), 1);
+              assert.equal((await workerStatus(two, { type: 'prepare', id: recovery.id })).sha256, recovery.sha256);
+              const profile = await (await create({})).newPage();
+              await library(profile);
+              assert.equal(await marker(profile, latest), null);
+              assert.equal((await workerStatus(profile, { type: 'prepare', id: recovery.id })).sha256, recovery.sha256);
+              assert.equal(one.isClosed(), false);
+            });
+            await probe('responsive input, fullscreen, and representative phone and tablet layout', { viewport: compact, deviceScaleFactor: 2, hasTouch: true }, async (context, create) => {
+              const page = await context.newPage();
+              observe(page);
+              await library(page);
+              await play(page, latest);
+              for (const size of [compact, { width: 390, height: 844 }, { width: 1024, height: 768 }, { width: 768, height: 1024 }]) {
+                await page.setViewportSize(size);
+                within(await page.locator('#inventory').boundingBox(), size);
+                await page.locator('#inventory').tap();
+                await page.locator('#inventory-view').waitFor({ state: 'visible' });
+                within(await page.locator('#close-inventory').boundingBox(), size);
+                await page.locator('#close-inventory').tap();
+                await page.locator('#inventory-view').waitFor({ state: 'hidden' });
+              }
+              assert.equal(await page.evaluate(() => devicePixelRatio), 2);
+              const mouse = await (await create({ viewport: wide, deviceScaleFactor: 3 })).newPage();
+              observe(mouse);
+              await library(mouse);
+              await play(mouse, latest);
+              assert.equal(await mouse.evaluate(() => devicePixelRatio), 3);
+              await mouse.locator('#inventory').click();
+              await mouse.locator('#inventory-view').waitFor({ state: 'visible' });
+              await mouse.locator('#close-inventory').click();
+              await mouse.locator('#help').click();
+              within(await mouse.locator('#fullscreen').boundingBox(), wide);
+              await mouse.locator('#fullscreen').click();
+              await mouse.waitForFunction(() => document.fullscreenElement !== null);
+              await mouse.locator('#fullscreen').click();
+              await mouse.waitForFunction(() => document.fullscreenElement === null);
+              assert.deepEqual(pageErrors, []);
+            });
+            await probe('repeatable compact inventory render', { viewport: compact, deviceScaleFactor: 2, reducedMotion: 'reduce' }, async (context, create) => {
+              const observations = [];
+              for (const profile of [context, await create({ viewport: compact, deviceScaleFactor: 2, reducedMotion: 'reduce' })]) {
+                const page = await profile.newPage();
+                await library(page);
+                await play(page, latest);
+                await page.locator('#inventory').click();
+                const panel = page.locator('#inventory-view');
+                const box = await panel.boundingBox();
+                within(box, compact);
+                const png = await panel.screenshot({ animations: 'disabled', caret: 'hide', scale: 'css' });
+                const dimensions = [png.readUInt32BE(16), png.readUInt32BE(20)];
+                assert.ok(Math.abs(dimensions[0] - box.width) <= 1 && Math.abs(dimensions[1] - box.height) <= 1);
+                observations.push({ dimensions, digest: sha(png) });
+              }
+              assert.deepEqual(observations[0], observations[1]);
+              return observations[0];
+            });
+            await probe('launcher first, explicit download, and remembered selection', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              assert.equal(await page.locator('label.release-option').count(), 2);
+              assert.equal(await radio(page, latest).isChecked(), true);
+              assert.match(await radio(page, latest).locator('..').textContent(), /Latest published/);
+              assert.match(await page.locator('#play-release').textContent(), /Download & play version 0\.1\.20/);
+              assert.equal(requests.get(asset(latest)) ?? 0, 0);
+              assert.equal(requests.get(asset(recovery)) ?? 0, 0);
+              await choose(page, recovery);
+              await library(page);
+              assert.equal(await radio(page, recovery).isChecked(), true);
+              assert.match(await radio(page, latest).locator('..').textContent(), /Latest published/);
+              const [response] = await Promise.all([routeResponse(page, recovery), start(page)]);
+              assert.equal(await marker(page, recovery), recovery.sha256);
+              assert.equal(requests.get(asset(latest)) ?? 0, 0);
+              return { remembered: recovery.version, readyMarker: recovery.sha256, navigationStatus: response.status() };
+            });
+            for (const [fault, expected] of [['corrupt', /integrity failed/i], ['missing', /request failed/i], ['interrupted', /failed/i], ['stall', /abort|timed out/i], ['cancel', /cancel|abort/i]]) {
+              await probe('download preparation and retry readiness only, without gameplay: ' + fault, {}, async context => {
+                const page = await context.newPage();
+                await library(page);
+                assert.equal((await workerStatus(page, { type: 'prepare', id: recovery.id })).ready, true);
+                assert.equal(await marker(page, recovery), recovery.sha256);
+                const file = asset(latest);
+                faults.set(file, fault === 'cancel' ? 'stall' : fault);
+                await choose(page, latest);
+                await start(page);
+                if (fault === 'cancel') {
+                  await seen(file, 0);
+                  await page.locator('#cancel-release').click();
+                }
+                await page.waitForFunction(pattern => new RegExp(pattern, 'i').test(document.querySelector('#launcher-status')?.textContent), expected.source, { timeout: 35000 });
+                assert.equal(await canvas(page).count(), 0);
+                assert.equal(await marker(page, latest), null);
+                assert.equal(await marker(page, recovery), recovery.sha256);
+                faults.delete(file);
+                const [response] = await Promise.all([routeResponse(page, latest), page.locator('#retry-release').click()]);
+                assert.equal(await marker(page, latest), latest.sha256);
+                return { readyMarker: latest.sha256, navigationStatus: response.status(), fromServiceWorker: response.fromServiceWorker() };
+              });
+            }
+            await probe('concurrent cold preparation, distinct version, independent profile and resumed tab', {}, async (context, create) => {
+              const first = await context.newPage();
+              const second = await context.newPage();
+              await Promise.all([library(first), library(second)]);
+              await Promise.all([choose(first, latest), choose(second, latest)]);
+              const [firstResponse, secondResponse] = await Promise.all([routeResponse(first, latest), routeResponse(second, latest), start(first), start(second)]);
+              assert.deepEqual([firstResponse.status(), secondResponse.status()], [200, 200], 'Concurrent selected navigations returned an error');
+              await Promise.all([game(first, latest), game(second, latest)]);
+              assert.equal(requests.get(asset(latest)), 1, 'Cold preparation must fetch the game asset once');
+              const frozen = await context.newCDPSession(second);
+              await frozen.send('Page.setWebLifecycleState', { state: 'frozen' });
+              const otherVersion = await context.newPage();
+              await library(otherVersion);
+              await play(otherVersion, recovery);
+              const independent = await (await create({})).newPage();
+              await library(independent);
+              assert.equal(await marker(independent, latest), null);
+              await play(independent, recovery);
+              await frozen.send('Page.setWebLifecycleState', { state: 'active' });
+              await game(second, latest);
+              assert.equal(first.isClosed(), false);
+              assert.equal(await marker(otherVersion, latest), latest.sha256);
+              assert.equal(await marker(otherVersion, recovery), recovery.sha256);
+            });
+            await probe('cancelling one of two cold launch requests prevents that tab from launching', {}, async context => {
+              const cancelled = await context.newPage();
+              const remaining = await context.newPage();
+              await Promise.all([library(cancelled), library(remaining)]);
+              const file = asset(latest);
+              let releaseDownload;
+              faults.set(file, send => { releaseDownload = send; });
+              await Promise.all([choose(cancelled, latest), choose(remaining, latest)]);
+              const manifestsBefore = requests.get(latest.manifest) ?? 0;
+              await start(cancelled);
+              await seen(file, 0);
+              await start(remaining);
+              await seen(latest.manifest, manifestsBefore + 3);
+              await cancelled.locator('#cancel-release').click();
+              await waitText(cancelled, '#launcher-status', 'Download cancelled');
+              assert.equal(await marker(cancelled, latest), null);
+              assert.ok(releaseDownload, 'The network fixture held the requested asset');
+              faults.delete(file);
+              releaseDownload();
+              const ready = await workerStatus(remaining, { type: 'status', id: latest.id }).catch(() => null);
+              if (!ready?.ready) {
+                await remaining.waitForURL(url => url.pathname === '/app/' + pkgPath(latest) + 'index.html');
+              }
+              assert.equal(await marker(remaining, latest), latest.sha256);
+              assert.equal(new URL(cancelled.url()).pathname, '/app/', 'A cancelled session must not navigate on the shared result');
+              assert.equal(await canvas(cancelled).count(), 0);
+            });
+            await probe('restart during preparation and restore only a complete package', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              assert.equal((await workerStatus(page, { type: 'prepare', id: recovery.id })).sha256, recovery.sha256);
+              const file = asset(latest);
+              faults.set(file, 'stall');
+              await choose(page, latest);
+              await start(page);
+              await seen(file, 0);
+              assert.equal(await marker(page, latest), null);
+              const cdp = await context.newCDPSession(page);
+              await cdp.send('ServiceWorker.enable');
+              await cdp.send('ServiceWorker.stopAllWorkers');
+              faults.delete(file);
+              await library(page);
+              assert.equal(await marker(page, latest), null);
+              assert.equal(await marker(page, recovery), recovery.sha256);
+              const [response] = await Promise.all([routeResponse(page, latest), start(page)]);
+              assert.equal(await marker(page, latest), latest.sha256);
+              return { reestablishedMarker: latest.sha256, navigationStatus: response.status() };
+            });
+            await probe('stale native save cannot replace the active save or backup', {}, async context => {
+              const writer = await context.newPage();
+              await library(writer);
+              await play(writer, latest);
+              await writer.locator('#help').click();
+              await writer.locator('#save-now').click();
+              const other = await context.newPage();
+              await library(other);
+              await play(other, latest);
+              await writer.locator('#save-now').click();
+              const saved = await storage(writer);
+              assert.ok(saved.every(Boolean), 'A valid primary and backup must exist before the competing write');
+              await other.locator('#help').click();
+              await other.locator('#save-now').click();
+              await other.getByText(/Another tab changed this expedition/).waitFor();
+              assert.deepEqual(await storage(other), saved);
+              assert.equal(writer.isClosed(), false);
+            });
+            await probe('offline launcher, catalogue, exact selected package and recovery', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              await play(page, latest);
+              await library(page);
+              await play(page, recovery);
+              await context.setOffline(true);
+              await library(page);
+              assert.equal(await radio(page, recovery).isChecked(), true);
+              assert.match(await page.locator('#play-release').textContent(), /^Play version/);
+              await start(page);
+              await game(page, recovery);
+              await library(page);
+              await play(page, latest);
+            });
+            await probe('insufficient capacity and evicted package are visible and recoverable', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              assert.equal((await workerStatus(page, { type: 'prepare', id: recovery.id })).sha256, recovery.sha256);
+              await page.evaluate(() => { Object.defineProperty(navigator.storage, 'estimate', { configurable: true, value: async () => ({ quota: 100, usage: 99 }) }); });
+              await choose(page, latest);
+              await start(page);
+              await waitText(page, '#launcher-status', 'not be enough browser storage');
+              assert.equal(await marker(page, recovery), recovery.sha256);
+              assert.equal(await marker(page, latest), null);
+              await page.reload();
+              await waitText(page, '#launcher-status', 'Release library ready.');
+              assert.equal((await workerStatus(page, { type: 'prepare', id: latest.id })).sha256, latest.sha256);
+              await page.evaluate(name => caches.delete(name), cacheName(latest));
+              await library(page);
+              assert.match(await page.locator('#play-release').textContent(), /^Download & play/);
+              assert.equal(await marker(page, recovery), recovery.sha256);
+              const [response] = await Promise.all([routeResponse(page, latest), start(page)]);
+              assert.equal(await marker(page, latest), latest.sha256);
+              return { recoveredMarker: latest.sha256, navigationStatus: response.status() };
+            });
+            await probe('startup, foreground and periodic notice; dismissal and safe return', {}, async context => {
+              await context.addInitScript(() => {
+                window.catalogueChecks = 0;
+                const original = ServiceWorker.prototype.postMessage;
+                ServiceWorker.prototype.postMessage = function(message, ...args) {
+                  if (message.type === 'catalogue' && location.pathname.includes('/releases/')) window.catalogueChecks++;
+                  return original.call(this, message, ...args);
+                };
+              });
+              const page = await context.newPage();
+              await page.clock.install();
+              await library(page);
+              await play(page, recovery);
+              const notice = page.locator('#release-notice');
+              await notice.waitFor({ state: 'visible' });
+              assert.match(await notice.textContent(), /Version 0\.1\.20 is available/);
+              assert.equal(await page.evaluate(() => window.catalogueChecks), 1);
+              await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+              await page.waitForFunction(() => window.catalogueChecks === 2);
+              await page.clock.fastForward(301000);
+              await page.waitForFunction(() => window.catalogueChecks === 3);
+              assert.equal(await notice.count(), 1);
+              await page.getByRole('button', { name: 'Dismiss release notice' }).click();
+              await page.clock.fastForward(301000);
+              assert.equal(await notice.count(), 0);
+              assert.equal(requests.get(asset(latest)) ?? 0, 0);
+              assert.equal(new URL(page.url()).pathname, '/app/' + pkgPath(recovery) + 'index.html');
+              await page.locator('#help').click();
+              await page.locator('#open-launcher').click();
+              await waitText(page, '#launcher-status', 'Release library ready.');
+              assert.equal(await canvas(page).count(), 0);
+            });
+            await probe('induced startup failure, explicit alternate and manual recovery', {}, async context => {
+              await context.addInitScript(id => {
+                if (!location.pathname.includes('/releases/' + id + '/')) return;
+                const original = ServiceWorker.prototype.postMessage;
+                ServiceWorker.prototype.postMessage = function(message, ...args) {
+                  if (message.type === 'status') throw new Error('Induced startup failure');
+                  return original.call(this, message, ...args);
+                };
+              }, latest.id);
+              const page = await context.newPage();
+              await library(page);
+              await choose(page, latest);
+              await start(page);
+              await waitText(page, '#startup-recovery', 'Induced startup failure');
+              assert.equal(await canvas(page).count(), 0);
+              await page.getByRole('link', { name: 'Return to release library' }).click();
+              await waitText(page, '#launcher-status', 'The game did not finish starting');
+              assert.equal(await radio(page, latest).isChecked(), true);
+              await play(page, recovery);
+              await library(page);
+              assert.equal(await radio(page, recovery).isChecked(), true);
+            });
+            await probe('unsupported save refusal preserves save and backup bytes', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              const data = ['{"format":"dungeon-expedition","version":99999}', 'unreadable backup'];
+              await page.evaluate(([primary, backup, values]) => {
+                localStorage.setItem(primary, values[0]);
+                localStorage.setItem(backup, values[1]);
+              }, [saveKey, backupKey, data]);
+              await choose(page, recovery);
+              await start(page);
+              await waitText(page, '#startup-recovery', 'cannot safely read');
+              assert.equal(await canvas(page).count(), 0);
+              assert.deepEqual(await storage(page), data);
+            });
+            const openLegacy = async page => {
+              await page.goto(base);
+              await canvas(page).waitFor({ state: 'visible' });
+              await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+              const result = await workerStatus(page, { type: 'status' });
+              assert.equal(result.key, priorMeta.key);
+            };
+            const legacyCheck = async page => {
+              await page.locator('#help').click();
+              await page.locator('#check-client').click();
+            };
+            await probe('actual 0.1.19 Apply with open and suspended clients and stale-write protection', {}, async context => {
+              serveLegacy = true;
+              const primary = await context.newPage();
+              await openLegacy(primary);
+              const stale = await context.newPage();
+              await openLegacy(stale);
+              const session = await context.newCDPSession(stale);
+              await session.send('Page.setWebLifecycleState', { state: 'frozen' });
+              await openLegacy(primary);
+              await primary.locator('#help').click();
+              await primary.locator('#save-now').click();
+              await waitText(primary, '#save-status', 'saved');
+              await primary.locator('#close-help').click();
+              const before = await storage(primary);
+              serveLegacy = false;
+              await legacyCheck(primary);
+              await primary.locator('#apply-client').click({ timeout: 60000 });
+              try { await waitText(primary, '#launcher-status', 'Release library ready.'); }
+              catch (error) {
+                const diagnostic = await primary.evaluate(() => ({
+                  url: location.href, launcherStatus: document.getElementById('launcher-status')?.textContent,
+                  legacyStatus: document.getElementById('offline-status')?.textContent,
+                  saveStatus: document.getElementById('save-status')?.textContent,
+                  canvas: Boolean(document.querySelector('#world canvas')),
+                }));
+                console.log(JSON.stringify({ check: 'legacy Apply handoff did not reach ready launcher', ...diagnostic }));
+                throw error;
+              }
+              assert.equal(await canvas(primary).count(), 0);
+              assert.ok((await storage(primary))[0]);
+              if (before[1]) assert.equal((await storage(primary))[1], before[1]);
+              const recoveryAtHandoff = await marker(primary, recovery);
+              await session.send('Page.setWebLifecycleState', { state: 'active' });
+              await canvas(stale).waitFor({ state: 'visible' });
+              await stale.locator('#help').click();
+              await stale.locator('#save-now').click();
+              await stale.getByText(/Another tab changed this expedition/).waitFor();
+              await play(primary, recovery);
+              assert.equal(stale.isClosed(), false);
+              assert.equal(recoveryAtHandoff, recovery.sha256, 'Prior recovery must be ready when Apply hands off');
+            });
+            await probe('offline and failed legacy upgrade keep the original game and progress', {}, async context => {
+              serveLegacy = true;
+              const page = await context.newPage();
+              await openLegacy(page);
+              const before = await storage(page);
+              serveLegacy = false;
+              await context.setOffline(true);
+              await legacyCheck(page);
+              await canvas(page).waitFor({ state: 'visible' });
+              assert.equal(await page.locator('#apply-client').isVisible(), false);
+              assert.deepEqual(await storage(page), before);
+              await context.setOffline(false);
+              faults.set('catalogue.json', 'corrupt');
+              await page.locator('#check-client').click();
+              await page.waitForFunction(() => !document.querySelector('#check-client')?.disabled);
+              await page.waitForFunction(() => /couldn.t|failed|still (?:active|available)|checking the files/i.test(document.querySelector('#offline-status')?.textContent));
+              assert.equal(await page.locator('#apply-client').isVisible(), false);
+              assert.deepEqual(await storage(page), before);
+              assert.equal((await workerStatus(page, { type: 'status' })).key, priorMeta.key);
+              await canvas(page).waitFor({ state: 'visible' });
+            });
+            assert.ok(cases.every(result => result.outcome === 'pass'), cases.filter(result => result.outcome !== 'pass').map(result => result.name).join(', '));
+          } finally {
+            await browser.close();
+            if (server) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
           }
           JS
+          xvfb-run --auto-servernum node "$RUNNER_TEMP/dungeon-public-browser.mjs"
       - uses: actions/upload-pages-artifact@v5.0.0
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: site
 
   deploy:
-    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       pages: write

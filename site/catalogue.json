@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "latestId": "dungeon-0.1.20",
+  "packages": [
+    {
+      "id": "dungeon-0.1.19-launcher-r03",
+      "version": "0.1.19+launcher.r03",
+      "manifest": "releases/dungeon-0.1.19-launcher-r03/release.json",
+      "manifestSize": 2262,
+      "sha256": "2b208639468233cb6e53f791f390ad5dd08d1571fa5140b93f4ef9c7fe19f95f",
+      "bytes": 1345571
+    },
+    {
+      "id": "dungeon-0.1.20",
+      "version": "0.1.20",
+      "manifest": "releases/dungeon-0.1.20/release.json",
+      "manifestSize": 2032,
+      "sha256": "63821581ae2ce1f0bb1e1897d48b21c4796544765c2eae818232fae969eaa263",
+      "bytes": 1345545
+    }
+  ]
+}
