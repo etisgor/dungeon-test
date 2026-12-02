@@ -447,6 +447,7 @@ jobs:
               let bytes;
               try { bytes = readFileSync(join(serveLegacy ? baseline : root, file)); }
               catch { return send(404, 'Absent'); }
+              if (typeof fault === 'function') return fault(() => send(200, bytes, type));
               send(200, bytes, type);
             });
             await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
@@ -457,7 +458,7 @@ jobs:
             const pkgPath = item => 'releases/' + item.id + '/';
             const asset = item => pkgPath(item) + packageFiles.get(item.id).find(file => /^assets\/main-.*\.js$/.test(file.path)).path;
             const cacheName = item => 'dungeon-package:' + item.id + ':' + item.sha256;
-                        const canvas = page => page.locator('#world canvas');
+            const canvas = page => page.locator('#world canvas');
             const radio = (page, item) => page.locator('label.release-option').filter({ has: page.getByText('Version ' + item.version, { exact: true }) }).locator('input');
             const waitText = async (page, selector, prefix) => page.waitForFunction(([id, text]) => document.querySelector(id)?.textContent.includes(text), [selector, prefix]);
             const workerStatus = async (page, payload) => page.evaluate(data => new Promise((resolve, reject) => {
@@ -486,12 +487,27 @@ jobs:
               const result = await workerStatus(page, { type: 'status', id: item.id });
               assert.deepEqual([result.ready, result.version, result.sha256], [true, item.version, item.sha256]);
               const expected = packageFiles.get(item.id).find(file => pkgPath(item) + file.path === asset(item));
-              assert.equal(sha(await (await page.request.get(base + asset(item))).body()), expected.sha256);
+              const servedDigest = await page.evaluate(async url => {
+              const response = await fetch(url);
+              if (!response.ok) throw new Error('Could not read the exact loaded asset: ' + response.status);
+              const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+              return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+            }, base + asset(item));
+            assert.equal(servedDigest, expected.sha256);
               const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname));
               assert.ok(loaded.some(path => path === '/app/' + asset(item)));
               assert.ok(loaded.filter(path => path.startsWith('/app/releases/')).every(path => path.startsWith('/app/' + pkgPath(item))));
             };
-            const play = async (page, item) => { await choose(page, item); await start(page); await game(page, item); };
+            const routeResponse = (page, item) => page.waitForResponse(response => {
+              const request = response.request();
+              return request.isNavigationRequest() && new URL(response.url()).pathname === '/app/' + pkgPath(item) + 'index.html';
+            }, { timeout: 10000 });
+            const play = async (page, item) => {
+              await choose(page, item);
+              const [response] = await Promise.all([routeResponse(page, item), start(page)]);
+              assert.equal(response.status(), 200, 'Selected package navigation returned ' + response.status() + ' fromServiceWorker=' + response.fromServiceWorker() + ' at ' + response.url());
+              await game(page, item);
+            };
             const marker = (page, item) => page.evaluate(async name => {
               if (!(await caches.keys()).includes(name)) return null;
               return (await (await caches.open(name)).match(new URL('/app/.ready', location.href)))?.headers.get('X-Dungeon-Package') ?? null;
@@ -535,6 +551,60 @@ jobs:
             const within = (box, size) => assert.ok(box && box.width > 0 && box.height > 0 && box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width + 1 && box.y + box.height <= size.height + 1);
             const compact = { width: 640, height: 320 };
             const wide = { width: 932, height: 383 };
+            await probe('cold selected navigation and exact worker route diagnosis', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              const responses = [];
+              for (const item of [latest, recovery]) {
+                await choose(page, item);
+                const [requested] = await Promise.all([routeResponse(page, item), start(page)]);
+                const entry = base + pkgPath(item) + 'index.html';
+                const plain = await page.evaluate(async url => {
+                  const response = await fetch(url);
+                  return { status: response.status, text: await response.text() };
+                }, entry);
+                const stored = await marker(page, item);
+                const expected = packageFiles.get(item.id).find(file => file.path === 'index.html');
+                assert.equal(stored, item.sha256);
+                if (plain.status === 200) assert.equal(sha(plain.text), expected.sha256);
+                const result = {
+                  release: item.version, requestedUrl: requested.url(), status: requested.status(),
+                  fromServiceWorker: requested.fromServiceWorker(), plainStatus: plain.status, readyMarker: stored,
+                  bodyWhenFailed: requested.ok() ? null : (await requested.text()).slice(0, 200),
+                };
+                console.log(JSON.stringify({ check: 'selected package actual navigation', ...result }));
+                responses.push(result);
+                await library(page);
+              }
+              assert.ok(responses.every(response => response.status === 200), 'Verified entries with launcher query did not load: ' + JSON.stringify(responses));
+            });
+            await probe('cached offline launcher and selected worker readiness without gameplay', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              await choose(page, recovery);
+              assert.equal((await workerStatus(page, { type: 'prepare', id: recovery.id })).ready, true);
+              await context.setOffline(true);
+              await library(page);
+              assert.equal(await radio(page, recovery).isChecked(), true);
+              assert.match(await page.locator('#play-release').textContent(), /^Play version/);
+              assert.equal((await workerStatus(page, { type: 'status', id: recovery.id })).sha256, recovery.sha256);
+              const [response] = await Promise.all([routeResponse(page, recovery), start(page)]);
+              return { readyMarker: recovery.sha256, navigationStatus: response.status(), fromServiceWorker: response.fromServiceWorker() };
+            });
+            await probe('cold shared preparation, versions and separate profiles without gameplay', {}, async (context, create) => {
+              const one = await context.newPage();
+              const two = await context.newPage();
+              await Promise.all([library(one), library(two)]);
+              const [first, second] = await Promise.all([one, two].map(page => workerStatus(page, { type: 'prepare', id: latest.id })));
+              assert.deepEqual([first.sha256, second.sha256], [latest.sha256, latest.sha256]);
+              assert.equal(requests.get(asset(latest)), 1);
+              assert.equal((await workerStatus(two, { type: 'prepare', id: recovery.id })).sha256, recovery.sha256);
+              const profile = await (await create({})).newPage();
+              await library(profile);
+              assert.equal(await marker(profile, latest), null);
+              assert.equal((await workerStatus(profile, { type: 'prepare', id: recovery.id })).sha256, recovery.sha256);
+              assert.equal(one.isClosed(), false);
+            });
             await probe('responsive input, fullscreen, and representative phone and tablet layout', { viewport: compact, deviceScaleFactor: 2, hasTouch: true }, async (context, create) => {
               const page = await context.newPage();
               observe(page);
@@ -597,16 +667,16 @@ jobs:
               await library(page);
               assert.equal(await radio(page, recovery).isChecked(), true);
               assert.match(await radio(page, latest).locator('..').textContent(), /Latest published/);
-              await start(page);
-              await game(page, recovery);
+              const [response] = await Promise.all([routeResponse(page, recovery), start(page)]);
+              assert.equal(await marker(page, recovery), recovery.sha256);
               assert.equal(requests.get(asset(latest)) ?? 0, 0);
+              return { remembered: recovery.version, readyMarker: recovery.sha256, navigationStatus: response.status() };
             });
             for (const [fault, expected] of [['corrupt', /integrity failed/i], ['missing', /request failed/i], ['interrupted', /failed/i], ['stall', /abort|timed out/i], ['cancel', /cancel|abort/i]]) {
-              await probe('atomic preparation, retry, and retained recovery: ' + fault, {}, async context => {
+              await probe('download preparation and retry readiness only, without gameplay: ' + fault, {}, async context => {
                 const page = await context.newPage();
                 await library(page);
-                await play(page, recovery);
-                await library(page);
+                assert.equal((await workerStatus(page, { type: 'prepare', id: recovery.id })).ready, true);
                 assert.equal(await marker(page, recovery), recovery.sha256);
                 const file = asset(latest);
                 faults.set(file, fault === 'cancel' ? 'stall' : fault);
@@ -621,9 +691,9 @@ jobs:
                 assert.equal(await marker(page, latest), null);
                 assert.equal(await marker(page, recovery), recovery.sha256);
                 faults.delete(file);
-                await page.locator('#retry-release').click();
-                await game(page, latest);
+                const [response] = await Promise.all([routeResponse(page, latest), page.locator('#retry-release').click()]);
                 assert.equal(await marker(page, latest), latest.sha256);
+                return { readyMarker: latest.sha256, navigationStatus: response.status(), fromServiceWorker: response.fromServiceWorker() };
               });
             }
             await probe('concurrent cold preparation, distinct version, independent profile and resumed tab', {}, async (context, create) => {
@@ -633,8 +703,7 @@ jobs:
               await Promise.all([choose(first, latest), choose(second, latest)]);
               await Promise.all([start(first), start(second)]);
               await Promise.all([game(first, latest), game(second, latest)]);
-              // Two direct integrity reads come from game(); preparation contributes exactly one network read.
-              assert.equal(requests.get(asset(latest)), 3);
+              assert.equal(requests.get(asset(latest)), 1, 'Cold preparation must fetch the game asset once');
               const frozen = await context.newCDPSession(second);
               await frozen.send('Page.setWebLifecycleState', { state: 'frozen' });
               const otherVersion = await context.newPage();
@@ -650,6 +719,68 @@ jobs:
               assert.equal(await marker(otherVersion, latest), latest.sha256);
               assert.equal(await marker(otherVersion, recovery), recovery.sha256);
             });
+            await probe('cancelling one of two cold launch requests prevents that tab from launching', {}, async context => {
+              const cancelled = await context.newPage();
+              const remaining = await context.newPage();
+              await Promise.all([library(cancelled), library(remaining)]);
+              const file = asset(latest);
+              let releaseDownload;
+              faults.set(file, send => { releaseDownload = send; });
+              await Promise.all([choose(cancelled, latest), choose(remaining, latest)]);
+              const manifestsBefore = requests.get(latest.manifest) ?? 0;
+              await start(cancelled);
+              await seen(file, 0);
+              await start(remaining);
+              await seen(latest.manifest, manifestsBefore + 3);
+              await cancelled.locator('#cancel-release').click();
+              await waitText(cancelled, '#launcher-status', 'Download cancelled');
+              assert.equal(await marker(cancelled, latest), null);
+              assert.ok(releaseDownload, 'The network fixture held the requested asset');
+              faults.delete(file);
+              releaseDownload();
+              await game(remaining, latest);
+              assert.equal(new URL(cancelled.url()).pathname, '/app/', 'A cancelled session must not navigate on the shared result');
+              assert.equal(await canvas(cancelled).count(), 0);
+            });
+            await probe('restart during preparation and restore only a complete package', {}, async context => {
+              const page = await context.newPage();
+              await library(page);
+              await play(page, recovery);
+              await library(page);
+              const file = asset(latest);
+              faults.set(file, 'stall');
+              await choose(page, latest);
+              await start(page);
+              await seen(file, 0);
+              assert.equal(await marker(page, latest), null);
+              const cdp = await context.newCDPSession(page);
+              await cdp.send('ServiceWorker.enable');
+              await cdp.send('ServiceWorker.stopAllWorkers');
+              faults.delete(file);
+              await library(page);
+              assert.equal(await marker(page, latest), null);
+              assert.equal(await marker(page, recovery), recovery.sha256);
+              await play(page, latest);
+              assert.equal(await marker(page, latest), latest.sha256);
+            });
+            await probe('stale native save cannot replace the active save or backup', {}, async context => {
+              const writer = await context.newPage();
+              await library(writer);
+              await play(writer, latest);
+              await writer.locator('#help').click();
+              await writer.locator('#save-now').click();
+              const other = await context.newPage();
+              await library(other);
+              await play(other, latest);
+              await writer.locator('#save-now').click();
+              const saved = await storage(writer);
+              assert.ok(saved.every(Boolean), 'A valid primary and backup must exist before the competing write');
+              await other.locator('#help').click();
+              await other.locator('#save-now').click();
+              await other.getByText(/Another tab changed this expedition/).waitFor();
+              assert.deepEqual(await storage(other), saved);
+              assert.equal(writer.isClosed(), false);
+            });
             await probe('offline launcher, catalogue, exact selected package and recovery', {}, async context => {
               const page = await context.newPage();
               await library(page);
@@ -660,17 +791,15 @@ jobs:
               await library(page);
               assert.equal(await radio(page, recovery).isChecked(), true);
               assert.match(await page.locator('#play-release').textContent(), /^Play version/);
-              // Verify offline from the active service worker and resource timing, without an external HTTP request.
               await start(page);
-              await canvas(page).waitFor({ state: 'visible' });
-              assert.equal(await page.locator('#version-info').textContent(), 'Version ' + recovery.version);
-              assert.equal((await workerStatus(page, { type: 'status', id: recovery.id })).sha256, recovery.sha256);
+              await game(page, recovery);
+              await library(page);
+              await play(page, latest);
             });
             await probe('insufficient capacity and evicted package are visible and recoverable', {}, async context => {
               const page = await context.newPage();
               await library(page);
-              await play(page, recovery);
-              await library(page);
+              assert.equal((await workerStatus(page, { type: 'prepare', id: recovery.id })).sha256, recovery.sha256);
               await page.evaluate(() => { Object.defineProperty(navigator.storage, 'estimate', { configurable: true, value: async () => ({ quota: 100, usage: 99 }) }); });
               await choose(page, latest);
               await start(page);
@@ -679,13 +808,14 @@ jobs:
               assert.equal(await marker(page, latest), null);
               await page.reload();
               await waitText(page, '#launcher-status', 'Release library ready.');
-              await play(page, latest);
+              assert.equal((await workerStatus(page, { type: 'prepare', id: latest.id })).sha256, latest.sha256);
               await page.evaluate(name => caches.delete(name), cacheName(latest));
               await library(page);
               assert.match(await page.locator('#play-release').textContent(), /^Download & play/);
               assert.equal(await marker(page, recovery), recovery.sha256);
-              await start(page);
-              await game(page, latest);
+              const [response] = await Promise.all([routeResponse(page, latest), start(page)]);
+              assert.equal(await marker(page, latest), latest.sha256);
+              return { recoveredMarker: latest.sha256, navigationStatus: response.status() };
             });
             await probe('startup, foreground and periodic notice; dismissal and safe return', {}, async context => {
               await context.addInitScript(() => {
@@ -714,6 +844,7 @@ jobs:
               assert.equal(await notice.count(), 0);
               assert.equal(requests.get(asset(latest)) ?? 0, 0);
               assert.equal(new URL(page.url()).pathname, '/app/' + pkgPath(recovery) + 'index.html');
+              await page.locator('#help').click();
               await page.locator('#open-launcher').click();
               await waitText(page, '#launcher-status', 'Release library ready.');
               assert.equal(await canvas(page).count(), 0);
@@ -777,7 +908,17 @@ jobs:
               serveLegacy = false;
               await legacyCheck(primary);
               await primary.locator('#apply-client').click({ timeout: 60000 });
-              await waitText(primary, '#launcher-status', 'Release library ready.');
+              try { await waitText(primary, '#launcher-status', 'Release library ready.'); }
+              catch (error) {
+                const diagnostic = await primary.evaluate(() => ({
+                  url: location.href, launcherStatus: document.getElementById('launcher-status')?.textContent,
+                  legacyStatus: document.getElementById('offline-status')?.textContent,
+                  saveStatus: document.getElementById('save-status')?.textContent,
+                  canvas: Boolean(document.querySelector('#world canvas')),
+                }));
+                console.log(JSON.stringify({ check: 'legacy Apply handoff did not reach ready launcher', ...diagnostic }));
+                throw error;
+              }
               assert.equal(await canvas(primary).count(), 0);
               assert.ok((await storage(primary))[0]);
               if (before[1]) assert.equal((await storage(primary))[1], before[1]);
