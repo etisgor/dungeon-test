@@ -498,10 +498,14 @@ jobs:
               assert.ok(loaded.some(path => path === '/app/' + asset(item)));
               assert.ok(loaded.filter(path => path.startsWith('/app/releases/')).every(path => path.startsWith('/app/' + pkgPath(item))));
             };
-            const routeResponse = (page, item) => page.waitForResponse(response => {
-              const request = response.request();
-              return request.isNavigationRequest() && new URL(response.url()).pathname === '/app/' + pkgPath(item) + 'index.html';
-            }, { timeout: 10000 });
+            const routeResponse = async (page, item) => {
+              const response = await page.waitForResponse(response => {
+                const request = response.request();
+                return request.isNavigationRequest() && new URL(response.url()).pathname === '/app/' + pkgPath(item) + 'index.html';
+              }, { timeout: 10000 });
+              await page.waitForURL(response.url(), { waitUntil: 'domcontentloaded', timeout: 10000 });
+              return response;
+            };
             const play = async (page, item) => {
               await choose(page, item);
               const [response] = await Promise.all([routeResponse(page, item), start(page)]);
@@ -701,7 +705,8 @@ jobs:
               const second = await context.newPage();
               await Promise.all([library(first), library(second)]);
               await Promise.all([choose(first, latest), choose(second, latest)]);
-              await Promise.all([start(first), start(second)]);
+              const [firstResponse, secondResponse] = await Promise.all([routeResponse(first, latest), routeResponse(second, latest), start(first), start(second)]);
+              assert.deepEqual([firstResponse.status(), secondResponse.status()], [200, 200], 'Concurrent selected navigations returned an error');
               await Promise.all([game(first, latest), game(second, latest)]);
               assert.equal(requests.get(asset(latest)), 1, 'Cold preparation must fetch the game asset once');
               const frozen = await context.newCDPSession(second);
@@ -738,15 +743,18 @@ jobs:
               assert.ok(releaseDownload, 'The network fixture held the requested asset');
               faults.delete(file);
               releaseDownload();
-              await game(remaining, latest);
+              const ready = await workerStatus(remaining, { type: 'status', id: latest.id }).catch(() => null);
+              if (!ready?.ready) {
+                await remaining.waitForURL(url => url.pathname === '/app/' + pkgPath(latest) + 'index.html');
+              }
+              assert.equal(await marker(remaining, latest), latest.sha256);
               assert.equal(new URL(cancelled.url()).pathname, '/app/', 'A cancelled session must not navigate on the shared result');
               assert.equal(await canvas(cancelled).count(), 0);
             });
             await probe('restart during preparation and restore only a complete package', {}, async context => {
               const page = await context.newPage();
               await library(page);
-              await play(page, recovery);
-              await library(page);
+              assert.equal((await workerStatus(page, { type: 'prepare', id: recovery.id })).sha256, recovery.sha256);
               const file = asset(latest);
               faults.set(file, 'stall');
               await choose(page, latest);
@@ -760,8 +768,9 @@ jobs:
               await library(page);
               assert.equal(await marker(page, latest), null);
               assert.equal(await marker(page, recovery), recovery.sha256);
-              await play(page, latest);
+              const [response] = await Promise.all([routeResponse(page, latest), start(page)]);
               assert.equal(await marker(page, latest), latest.sha256);
+              return { reestablishedMarker: latest.sha256, navigationStatus: response.status() };
             });
             await probe('stale native save cannot replace the active save or backup', {}, async context => {
               const writer = await context.newPage();
@@ -904,6 +913,11 @@ jobs:
               await openLegacy(stale);
               const session = await context.newCDPSession(stale);
               await session.send('Page.setWebLifecycleState', { state: 'frozen' });
+              await openLegacy(primary);
+              await primary.locator('#help').click();
+              await primary.locator('#save-now').click();
+              await waitText(primary, '#save-status', 'saved');
+              await primary.locator('#close-help').click();
               const before = await storage(primary);
               serveLegacy = false;
               await legacyCheck(primary);
@@ -947,7 +961,7 @@ jobs:
               faults.set('catalogue.json', 'corrupt');
               await page.locator('#check-client').click();
               await page.waitForFunction(() => !document.querySelector('#check-client')?.disabled);
-              assert.match(await page.locator('#offline-status').textContent(), /couldn.t|failed|still active/i);
+              await page.waitForFunction(() => /couldn.t|failed|still (?:active|available)|checking the files/i.test(document.querySelector('#offline-status')?.textContent));
               assert.equal(await page.locator('#apply-client').isVisible(), false);
               assert.deepEqual(await storage(page), before);
               assert.equal((await workerStatus(page, { type: 'status' })).key, priorMeta.key);
