@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "version": "0.1.45",
+  "version": "0.1.46",
   "entry": "index.html",
   "webManifest": "manifest.webmanifest",
   "budgetBytes": 943718400,
-  "totalBytes": 37504755,
+  "totalBytes": 38905197,
   "packages": [
     "dungeon-0.1.19-launcher-r04",
     "dungeon-0.1.21",
@@ -31,7 +31,8 @@
     "dungeon-0.1.42",
     "dungeon-0.1.43",
     "dungeon-0.1.44",
-    "dungeon-0.1.45"
+    "dungeon-0.1.45",
+    "dungeon-0.1.46"
   ],
   "files": [
     {
@@ -50,14 +51,14 @@
       "sha256": "55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"
     },
     {
-      "path": "assets/index-DomZlLtW.js",
-      "size": 14807,
-      "sha256": "dfc4bfb7ac602f2fb821841ccc52707b045c8482815f90832efbfe88b5ec4be9"
+      "path": "assets/index-rbfO6l3p.js",
+      "size": 15001,
+      "sha256": "bf73b7758ade26944c20897f479931438e32b861412d8f335ad9f391bbacde44"
     },
     {
       "path": "catalogue.json",
-      "size": 6947,
-      "sha256": "12ddff288f3617a312b4fce0cce2b3eb2098cdfb3acdd0bfdd413cc3b0307171"
+      "size": 7210,
+      "sha256": "9be435443b061faf41393c8f22e29b4159f57b26c118c9b0accba13b287e30a3"
     },
     {
       "path": "icons/dungeon-192.png",
@@ -77,7 +78,7 @@
     {
       "path": "index.html",
       "size": 2322,
-      "sha256": "13cce214db3bedf5d193bf47720adce9af24732407bf966bff048047e885f5fe"
+      "sha256": "628ec1dc7edddb013e0ebeb4962a974c3769cc18476e8aac73c0a56e9526159f"
     },
     {
       "path": "manifest.webmanifest",
@@ -1650,10 +1651,75 @@
       "sha256": "dd3dd75e6f22af042890252874d0c0808f600dfee14412c82cdf166be79cfca4"
     },
     {
+      "path": "releases/dungeon-0.1.46/assets/diagnostics-WVW3O7us.js",
+      "size": 601,
+      "sha256": "1c4134009dc9c3cec1e4d33ee7f7d9712a32784a2cc5e3b5b5d0d93414ea5959"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/assets/index-CGYOxKDt.js",
+      "size": 8197,
+      "sha256": "d4a235be05bd8a299e61326dc3128f37762bde0cf6b6c0be56ea261fb3a41154"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/assets/main-Dh0_Qn3E.js",
+      "size": 1285692,
+      "sha256": "88d0a4a54e51a62efeaee0d1d1f7a19382ff6e133ec534eafc97ad5e2c4b9da8"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/assets/main-_T4cLFMQ.css",
+      "size": 26491,
+      "sha256": "77b3f3a3dc6e3575f999fa6586003c334fcbe8f18610862aee209f6573eab7f9"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/assets/recovery-provenance-CCbV3bsJ.js",
+      "size": 774,
+      "sha256": "a5883a480b7c1f952ba721aca9185ef1e27580ce9e906ac62d0d257489667fa9"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/assets/recovery-save-gate-vJKa55Rr.js",
+      "size": 849,
+      "sha256": "47c653e9b37246f82d2a889e1888e3960411ed8b7ffe108b66bf54d538c513f8"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/assets/save-file-CHmKwSBz.js",
+      "size": 47910,
+      "sha256": "05505611deed47b9e59f1ffda043527386c9a4c466834299b239a9190acaa37c"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/icons/dungeon-192.png",
+      "size": 2846,
+      "sha256": "eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/icons/dungeon-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/icons/dungeon-maskable-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/index.html",
+      "size": 11962,
+      "sha256": "2cb5a4e4e8286b7b0bb83d48707f7caa60bb564f5899141c4ef0a6242d551b93"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/manifest.webmanifest",
+      "size": 710,
+      "sha256": "50ce1fef7f651d14aa5a82ddbb95e55ee272248743fbf49fae5b58da0cd0c321"
+    },
+    {
+      "path": "releases/dungeon-0.1.46/release.json",
+      "size": 2627,
+      "sha256": "1acdab6d6de28fc2d05f25d06e5b42fe6f993f61da5dd2b2064f765770ddfd0c"
+    },
+    {
       "path": "worker.js",
       "size": 24259,
-      "sha256": "372194e7b6df874d58fac2142121030686798f67299524065290cb746f1d66eb"
+      "sha256": "852253f9e6e7422ca001b8ece8cb8681139b752d77ea5662cf7f4f320e971e8f"
     }
   ],
-  "artifact": "bf0acd1b854b3d1753240536e45a4336c68ca391ade6d5b88c47a4c686a83f5d"
+  "artifact": "52e502a42fd6d31135ba91761dccd85a8b784958c78db6ee64510e7f2ab77de2"
 }
