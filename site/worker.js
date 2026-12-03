@@ -1,4 +1,4 @@
-const release = {"version":"0.1.42","key":"47ddae1c5be783cac3a53bd685f6141bec02879dc911ac52d118ef07dce6c5a4","files":[{"path":"assets/index-B6fmlMCO.js","size":10833,"sha256":"a67bcd57e15b806aabe5a1f932d1376afb1be1b04a681510ab60bf0068052362"},{"path":"assets/index-BTTLRzEO.css","size":2475,"sha256":"c170d2aa6dfbb79455242db1415acfe97e464f58cc75eb7fcdb84a99afc53640"},{"path":"assets/index-DTSfoVsy.js","size":1294979,"sha256":"0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"},{"path":"assets/index-DnAQUmeP.css","size":21901,"sha256":"55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"},{"path":"catalogue.json","size":6158,"sha256":"117bc79149eec79b765e1977552ae72b8ebc59c546231ea1c7c2786ae2d7c922"},{"path":"icons/dungeon-192.png","size":2846,"sha256":"eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"},{"path":"icons/dungeon-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"icons/dungeon-maskable-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"index.html","size":1838,"sha256":"3267931a4a0bb91ba502b1578aaf0e7a40fc5154898ed70c0e24e7e1ff098ab6"},{"path":"manifest.webmanifest","size":582,"sha256":"f301d69899f0f662ee30c34f474e07506e55f0b8429cea21b4f69c65c13c44a1"},{"path":"recovery-adapter.js","size":33217,"sha256":"68556559bee03979b4f95b88df0ee0e41dae4747dfd7724a1556d5f6818e1069"}],"migrationId":"dungeon-0.1.42","recoveryId":"dungeon-0.1.19-launcher-r04"};
+const release = {"version":"0.1.43","key":"97104623ab3aa88d16aaceb0d07ecdaf43b04a86c38bcb0e9ca781cb0d776b79","files":[{"path":"assets/index-BTTLRzEO.css","size":2475,"sha256":"c170d2aa6dfbb79455242db1415acfe97e464f58cc75eb7fcdb84a99afc53640"},{"path":"assets/index-CLsPUXVM.js","size":13140,"sha256":"1e8342369b07e6e97b15069d5965f181f88a4167d4010195759f81f18cfbb340"},{"path":"assets/index-DTSfoVsy.js","size":1294979,"sha256":"0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"},{"path":"assets/index-DnAQUmeP.css","size":21901,"sha256":"55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"},{"path":"catalogue.json","size":6421,"sha256":"5ae2159441d93fef67424dd301e03d616fd9ae0fd07d6bb41adfe826aed2e438"},{"path":"icons/dungeon-192.png","size":2846,"sha256":"eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"},{"path":"icons/dungeon-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"icons/dungeon-maskable-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"index.html","size":2190,"sha256":"01ebb2283891fd69d9824d8337338784c29c7fdecc8018b7c35a2b5f7928c725"},{"path":"manifest.webmanifest","size":582,"sha256":"f301d69899f0f662ee30c34f474e07506e55f0b8429cea21b4f69c65c13c44a1"},{"path":"recovery-adapter.js","size":33217,"sha256":"68556559bee03979b4f95b88df0ee0e41dae4747dfd7724a1556d5f6818e1069"}],"migrationId":"dungeon-0.1.43","recoveryId":"dungeon-0.1.19-launcher-r04"};
 const scope = new URL(self.registration.scope);
 const rootFiles = new Map(release.files.map(file => [new URL(file.path, scope).href, file]));
 const rootCache = 'dungeon-launcher:' + release.key;
@@ -15,6 +15,7 @@ const maxCatalogueBytes = 1024 * 1024;
 const maxManifestBytes = 2 * 1024 * 1024;
 let catalogueSnapshot;
 let lastCatalogueCheck = 0;
+const integrityVerified = new Map();
 
 const safePath = value => typeof value === 'string' && value.length < 240 && !value.startsWith('/')
   && !value.includes('\\') && !value.includes(':') && !value.includes('%') && value.split('/').every(part => part && part !== '.' && part !== '..');
@@ -193,14 +194,16 @@ async function loadManifest(item) {
 async function hasPackage(item, manifest) {
   const cache = await caches.open(cacheFor(item.id, item.sha256));
   const marker = await cache.match(new URL('.ready', scope).href);
-  if (marker?.headers.get('X-Dungeon-Package') !== item.sha256) return false;
+  if (marker?.headers.get('X-Dungeon-Package') !== item.sha256) { integrityVerified.delete(item.id); return false; }
+  if (integrityVerified.get(item.id) === item.sha256) return true;
   for (const file of manifest.files) {
     const url = new URL('releases/' + item.id + '/' + file.path, scope).href;
     const response = await cache.match(url);
-    if (!response) return false;
+    if (!response) { integrityVerified.delete(item.id); return false; }
     const bytes = await response.arrayBuffer();
-    if (bytes.byteLength !== file.size || await digest(bytes) !== file.sha256) return false;
+    if (bytes.byteLength !== file.size || await digest(bytes) !== file.sha256) { integrityVerified.delete(item.id); return false; }
   }
+  integrityVerified.set(item.id, item.sha256);
   return true;
 }
 
@@ -227,6 +230,7 @@ async function prepare(item, clientId = 'migration', attemptId = 'migration:' + 
     const cache = await caches.open(cacheName);
     const marker = new URL('.ready', scope).href;
     await cache.delete(marker);
+    integrityVerified.delete(item.id);
     try {
       for (const file of manifest.files) {
         const url = new URL('releases/' + item.id + '/' + file.path, scope).href;
@@ -243,6 +247,7 @@ async function prepare(item, clientId = 'migration', attemptId = 'migration:' + 
       }
       if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
       await cache.put(marker, new Response(null, { headers: { 'X-Dungeon-Package': item.sha256 } }));
+      integrityVerified.set(item.id, item.sha256);
       return { ready: true, sha256: item.sha256 };
     } catch (error) {
       throw error;
@@ -369,7 +374,8 @@ self.addEventListener('fetch', event => {
       const isEntryNavigation = event.request.mode === 'navigate' && pkg.path === manifest.entry;
       if (url.search || url.hash) {
         const params = url.searchParams;
-        if (!isEntryNavigation || params.get('package') !== item.id || params.get('launcher') !== scope.href
+        const launcher = new URL(params.get('launcher') || '', url);
+        if (!isEntryNavigation || params.get('package') !== item.id || launcher.href !== scope.href
           || [...params.keys()].sort().join(',') !== 'launcher,package') throw new Error('Package navigation context rejected.');
       }
       const canonicalURL = new URL('releases/' + item.id + '/' + pkg.path, scope).href;
