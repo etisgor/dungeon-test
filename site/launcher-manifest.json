@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "version": "0.1.36",
+  "version": "0.1.37",
   "entry": "index.html",
   "webManifest": "manifest.webmanifest",
   "budgetBytes": 943718400,
-  "totalBytes": 24930469,
+  "totalBytes": 26324831,
   "packages": [
     "dungeon-0.1.19-launcher-r04",
     "dungeon-0.1.21",
@@ -22,7 +22,8 @@
     "dungeon-0.1.33",
     "dungeon-0.1.34",
     "dungeon-0.1.35",
-    "dungeon-0.1.36"
+    "dungeon-0.1.36",
+    "dungeon-0.1.37"
   ],
   "files": [
     {
@@ -47,8 +48,8 @@
     },
     {
       "path": "catalogue.json",
-      "size": 4580,
-      "sha256": "6d6e56da3b8faf240483b8bd6fa7ff1166a69e47b0f3203c8c137392c2b53359"
+      "size": 4843,
+      "sha256": "1fd7ac882e4287981062cb1c8ced417d4c6588bbf17022427c0cd24fae2da8df"
     },
     {
       "path": "icons/dungeon-192.png",
@@ -1086,10 +1087,70 @@
       "sha256": "5ce8649a7a3841ffb2c19de4d36517f68901cec1628192a33ae89349491164ad"
     },
     {
+      "path": "releases/dungeon-0.1.37/assets/index-DkqgPer4.js",
+      "size": 4999,
+      "sha256": "e6531963ecec8459a33503a5d45b0b17d9d5dacb77a87817e13a132d37802215"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/assets/main-Xq57wW8A.js",
+      "size": 1285184,
+      "sha256": "598a5f55d8099f896dcdf14f7f48f9b5db5370584c2301fae8c54fc885ad7a00"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/assets/main-_T4cLFMQ.css",
+      "size": 26491,
+      "sha256": "77b3f3a3dc6e3575f999fa6586003c334fcbe8f18610862aee209f6573eab7f9"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/assets/recovery-provenance-LLULbeKk.js",
+      "size": 752,
+      "sha256": "87075260544e0437f2dce8272ddf88d558aeef15dcffbc9a2f730fbf3f3a766c"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/assets/recovery-save-gate-CguT4PU7.js",
+      "size": 849,
+      "sha256": "df62f3fbf4f418253c81733419923201f5921297e0959075181a5bdb6869f34e"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/assets/save-file-CbcoKr6Y.js",
+      "size": 46782,
+      "sha256": "55e46937d7a24261940db83bf92ba46ceef017af5abbb68b73cc37f41056d7a3"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/icons/dungeon-192.png",
+      "size": 2846,
+      "sha256": "eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/icons/dungeon-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/icons/dungeon-maskable-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/index.html",
+      "size": 11745,
+      "sha256": "61caf7eb71d1ec7a284c22ba7b226a2197e5e494064f3817fbfecca57085ff74"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/manifest.webmanifest",
+      "size": 661,
+      "sha256": "c70fd8392d442fd8957c549da8d4cf87c38d735fdc0daf8908ce058c727b051a"
+    },
+    {
+      "path": "releases/dungeon-0.1.37/release.json",
+      "size": 2464,
+      "sha256": "a3b2ed7b2f3fa8dd5362fee564dbdcb5d89c88c6373e456c4da7187eb8cee5e1"
+    },
+    {
       "path": "worker.js",
       "size": 23225,
-      "sha256": "4c0d7c792955b3c9f47ca0cc45c7df7ab28049272c1a17752b89cfdd5dd77828"
+      "sha256": "c19920416672069ab58d1d954c4b9ce6f2b65ead2591efe894b60ffbef7d5fcf"
     }
   ],
-  "artifact": "d4a0b4ead696ee87f50ad26f90d02ed5b117718ca88b734a2f753c170b9d5602"
+  "artifact": "5cb3e14c039d363da0421f3419e3d0e73d316e6308bcf23d7f56aa81f281fd67"
 }
