@@ -1,113 +1,398 @@
-const release = {"version":"0.1.19","key":"57a854588f32c51bd815ebfdc91e87e24a92cbae370cffe59b1b62397d5ddb7d","files":[["assets/index-DTSfoVsy.js","sha256-DPkAHrRrMQBH5jeHu6Fuk3bKgQTaMLSlloEu6Ww0D3k="],["assets/index-DnAQUmeP.css","sha256-VengJ8QY7/tp18ZlCkstjzpxlyx3gx8GllJyj/SGMfU="],["icons/dungeon-192.png","sha256-6ts/szBvqXjXYy04WQJVEBSfL8whfmWueP7GBLv9HXs="],["icons/dungeon-512.png","sha256-SqysRdTfP0bG8OjHCip4/wXN7QlKmgTicsC8vHBGilc="],["icons/dungeon-maskable-512.png","sha256-SqysRdTfP0bG8OjHCip4/wXN7QlKmgTicsC8vHBGilc="],["index.html","sha256-Ew+q3KSz3RCbdEL2MHSi06sf8HBys9b5FayC8IzpSdY="],["manifest.webmanifest","sha256-8wHWmJnw9mLuMMNPR04HUG5V8LhCnOohtPacZcE8RKE="]]};
+const release = {"version":"0.1.21","key":"3cf00cdf2bda9c855648e8ac1d92f3f175d1f324afb86fca99fa4898903283ca","files":[{"path":"assets/index-B6fmlMCO.js","size":10833,"sha256":"a67bcd57e15b806aabe5a1f932d1376afb1be1b04a681510ab60bf0068052362"},{"path":"assets/index-BTTLRzEO.css","size":2475,"sha256":"c170d2aa6dfbb79455242db1415acfe97e464f58cc75eb7fcdb84a99afc53640"},{"path":"assets/index-DTSfoVsy.js","size":1294979,"sha256":"0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"},{"path":"assets/index-DnAQUmeP.css","size":21901,"sha256":"55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"},{"path":"catalogue.json","size":635,"sha256":"a1035c4f0a1831cba604d99753ebf68b2c0e86acfe943a1b6ab6d8f4af8df454"},{"path":"icons/dungeon-192.png","size":2846,"sha256":"eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"},{"path":"icons/dungeon-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"icons/dungeon-maskable-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"index.html","size":1838,"sha256":"3267931a4a0bb91ba502b1578aaf0e7a40fc5154898ed70c0e24e7e1ff098ab6"},{"path":"manifest.webmanifest","size":582,"sha256":"f301d69899f0f662ee30c34f474e07506e55f0b8429cea21b4f69c65c13c44a1"},{"path":"recovery-adapter.js","size":33217,"sha256":"68556559bee03979b4f95b88df0ee0e41dae4747dfd7724a1556d5f6818e1069"}],"migrationId":"dungeon-0.1.21","recoveryId":"dungeon-0.1.19-launcher-r04"};
 const scope = new URL(self.registration.scope);
-const app = new URL('index.html', scope).href;
-const entryPath = new URL(app).pathname;
-const prefix = 'dungeon-pwa:' + encodeURIComponent(scope.pathname) + ':';
-const releasePrefix = prefix + 'release:';
-const releaseCache = releasePrefix + release.version + ':' + release.key;
-const readyMarker = new URL('.offline-ready', scope).href;
-const historyMarker = new URL('.offline-history', scope).href;
-const files = new Map(release.files.map(([path, hash]) => {
-  const url = new URL(path, scope);
-  if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname) || url.search || url.hash
-    || url.href === self.location.href || url.href === readyMarker || url.href === historyMarker
-    || !/^sha256-[A-Za-z0-9+/]{43}=$/.test(hash)) throw new Error('Invalid offline asset.');
-  return [url.href, hash];
-}));
-if (files.size !== release.files.length || !files.has(app)) throw new Error('Incomplete offline release manifest.');
+const rootFiles = new Map(release.files.map(file => [new URL(file.path, scope).href, file]));
+const rootCache = 'dungeon-launcher:' + release.key;
+const packagePrefix = 'dungeon-package:';
+const catalogueURL = new URL('catalogue.json', scope).href;
+const markerURL = new URL('.dungeon-ready', scope).href;
+const migrationId = release.migrationId;
+const recoveryId = release.recoveryId;
+let attemptSequence = 0;
+const inflight = new Map();
+const cancelledAttempts = new Map();
+const maxPackageBytes = 250 * 1024 * 1024;
+const maxCatalogueBytes = 1024 * 1024;
+const maxManifestBytes = 2 * 1024 * 1024;
+let catalogueSnapshot;
+let lastCatalogueCheck = 0;
 
-async function verifiedResponse(url, hash) {
-  const response = await fetch(url === app ? scope.href : url,
-    { cache: 'reload', credentials: 'same-origin', redirect: 'error' });
-  if (response.status !== 200) throw new Error('Offline asset HTTP ' + response.status);
-  const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
-  if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(digest))) !== hash) {
-    throw new Error('Offline asset integrity check failed.');
-  }
-  return response;
-}
+const safePath = value => typeof value === 'string' && value.length < 240 && !value.startsWith('/')
+  && !value.includes('\\') && !value.includes(':') && !value.includes('%') && value.split('/').every(part => part && part !== '.' && part !== '..');
+const digest = async bytes => {
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(hash)].map(value => value.toString(16).padStart(2, '0')).join('');
+};
+const cacheFor = (id, manifestHash) => packagePrefix + id + ':' + manifestHash;
 
-async function complete(cache) {
-  return (await cache.match(readyMarker))?.headers.get('X-Dungeon-Release') === release.key
-    && (await Promise.all([...files.keys()].map(url => cache.match(url)))).every(Boolean);
-}
-
-async function install() {
-  const cache = await caches.open(releaseCache);
-  if (await complete(cache)) return;
-  const hadReadyMarker = Boolean(await cache.match(readyMarker));
+async function verifiedFetch(url, file, shared) {
+  const target = new URL(url);
+  if (target.origin !== scope.origin || !target.pathname.startsWith(scope.pathname) || target.search || target.hash) throw new Error('Cross-origin package path rejected.');
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (shared?.aborted) throw new DOMException('Cancelled', 'AbortError');
+  shared?.addEventListener('abort', abort, { once: true });
+  const timeout = setTimeout(() => controller.abort(), 20000);
   try {
-    for (const [url, hash] of files) await cache.put(url, await verifiedResponse(url, hash));
-    await cache.put(readyMarker, new Response(null, { headers: { 'X-Dungeon-Release': release.key } }));
+    const response = await fetch(target.href, { cache: 'no-cache', credentials: 'same-origin', redirect: 'error', signal: controller.signal });
+    if (response.status !== 200 || response.type === 'opaqueredirect') throw new Error('Package file request failed.');
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength !== file.size || await digest(bytes) !== file.sha256) throw new Error('Package file integrity failed: ' + file.path);
+    return new Response(bytes, { status: 200, headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/octet-stream' } });
+  } finally { clearTimeout(timeout); shared?.removeEventListener('abort', abort); }
+}
+
+async function boundedFetch(url, maxBytes, timeoutMs = 15000) {
+  const target = new URL(url);
+  if (target.origin !== scope.origin || !target.pathname.startsWith(scope.pathname) || target.search || target.hash) {
+    throw new Error('Release metadata path rejected.');
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(target.href, { cache: 'no-cache', credentials: 'same-origin', redirect: 'error', signal: controller.signal });
+    if (response.status !== 200 || response.type === 'opaqueredirect'
+      || response.url && new URL(response.url).origin !== scope.origin) throw new Error('Release metadata request failed.');
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('Release metadata body is unavailable.');
+    const chunks = [];
+    let length = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > maxBytes) { await reader.cancel(); throw new Error('Release metadata exceeds its size limit.'); }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    return new Response(bytes, { status: 200, headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/json' } });
+  } finally { clearTimeout(timeout); }
+}
+
+async function installRoot() {
+  const cache = await caches.open(rootCache);
+  const hadMarker = await cache.match(markerURL);
+  try {
+    for (const [url, file] of rootFiles) {
+      const existing = await cache.match(url);
+      if (existing) {
+        const bytes = await existing.clone().arrayBuffer();
+        if (bytes.byteLength === file.size && await digest(bytes) === file.sha256) continue;
+      }
+      await cache.put(url, await verifiedFetch(url, file));
+    }
+    await cache.put(markerURL, new Response(null, { headers: { 'X-Dungeon-Release': release.key } }));
   } catch (error) {
-    if (!hadReadyMarker) await caches.delete(releaseCache);
+    if (!hadMarker) await caches.delete(rootCache);
     throw error;
   }
 }
 
-async function activate() {
+async function rootComplete() {
+  const cache = await caches.open(rootCache);
+  const marker = await cache.match(markerURL);
+  if (marker?.headers.get('X-Dungeon-Release') !== release.key) return false;
+  for (const [url, file] of rootFiles) {
+    const response = await cache.match(url);
+    if (!response) return false;
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength !== file.size || await digest(bytes) !== file.sha256) return false;
+  }
+  return true;
+}
+
+async function loadCatalogue(force = false) {
+  if (!force && catalogueSnapshot && Date.now() - lastCatalogueCheck < 60000) return catalogueSnapshot;
+  const cache = await caches.open(rootCache);
+  let response;
   try {
-    const history = await caches.open(prefix + 'history');
-    const snapshot = await history.match(historyMarker);
-    const { active, previous } = snapshot ? await snapshot.json() : {};
-    if (active !== releaseCache) {
-      await history.put(historyMarker, new Response(JSON.stringify({ active: releaseCache, previous: active })));
-      if (previous?.startsWith(releasePrefix) && previous !== releaseCache) await caches.delete(previous);
+    response = await boundedFetch(catalogueURL, maxCatalogueBytes);
+    const bytes = await response.arrayBuffer();
+    const value = JSON.parse(new TextDecoder().decode(bytes));
+    validateCatalogue(value);
+    await cache.put(catalogueURL, new Response(bytes, { headers: { 'Content-Type': 'application/json' } }));
+    catalogueSnapshot = value;
+    lastCatalogueCheck = Date.now();
+    return value;
+  } catch (error) {
+    const cached = await cache.match(catalogueURL);
+    if (!cached) throw error;
+    response = cached;
+  }
+  const bytes = await response.clone().arrayBuffer();
+  const value = JSON.parse(new TextDecoder().decode(bytes));
+  validateCatalogue(value);
+  catalogueSnapshot = value;
+  lastCatalogueCheck = Date.now();
+  return value;
+}
+
+function validateCatalogue(value) {
+  if (!value || value.schema !== 1 || !Array.isArray(value.packages) || value.packages.length < 1 || value.packages.length > 100
+    || Object.keys(value).sort().join(',') !== 'latestId,packages,schema') throw new Error('Catalogue schema rejected.');
+  const seen = new Set();
+  const versions = new Set();
+  for (const item of value.packages) {
+    if (!item || !/^[a-z0-9][a-z0-9._+-]{0,79}$/.test(item.id) || seen.has(item.id)
+      || !/^\d+\.\d+\.\d+(?:\+[A-Za-z0-9.-]+)?$/.test(item.version) || !safePath(item.manifest)
+      || versions.has(item.version) || Object.keys(item).sort().join(',') !== 'bytes,id,manifest,manifestSize,sha256,version'
+      || !/^[a-f0-9]{64}$/.test(item.sha256) || !Number.isSafeInteger(item.manifestSize) || item.manifestSize < 1 || item.manifestSize > 1024 * 1024
+      || !Number.isSafeInteger(item.bytes) || item.bytes < 1 || item.bytes > maxPackageBytes) throw new Error('Catalogue package rejected.');
+    const url = new URL(item.manifest, scope);
+    if (item.manifest !== 'releases/' + item.id + '/release.json' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname) || url.search || url.hash) throw new Error('Catalogue path rejected.');
+    seen.add(item.id);
+    versions.add(item.version);
+  }
+  if (!seen.has(value.latestId)) throw new Error('Catalogue latest identity rejected.');
+}
+
+async function loadManifest(item) {
+  const url = new URL(item.manifest, scope);
+  let bytes;
+  try {
+    const response = await boundedFetch(url.href, maxManifestBytes);
+    bytes = await response.arrayBuffer();
+    if (bytes.byteLength > maxManifestBytes || bytes.byteLength !== item.manifestSize || await digest(bytes) !== item.sha256) {
+      throw new Error('Release manifest integrity failed.');
     }
   } catch (error) {
-    console.warn('Dungeon offline cache cleanup deferred.', error);
+    const cached = await (await caches.open(cacheFor(item.id, item.sha256))).match(url.href);
+    if (!cached) throw error;
+    bytes = await cached.arrayBuffer();
+    if (bytes.byteLength > maxManifestBytes || bytes.byteLength !== item.manifestSize || await digest(bytes) !== item.sha256) {
+      throw new Error('Cached release manifest integrity failed.');
+    }
   }
-  await self.clients.claim();
+  const manifest = JSON.parse(new TextDecoder().decode(bytes));
+  if (!manifest || manifest.schema !== 1 || manifest.id !== item.id || manifest.version !== item.version
+    || !safePath(manifest.entry) || !safePath(manifest.webManifest) || !Array.isArray(manifest.files) || !manifest.files.length || manifest.files.length > 300
+    || typeof manifest.saveFormat !== 'string' || !Array.isArray(manifest.compatibleSaveFormats) || manifest.compatibleSaveFormats.some(value => typeof value !== 'string')
+    || !manifest.provenance || typeof manifest.provenance.kind !== 'string') {
+    throw new Error('Release manifest schema rejected.');
+  }
+  if (Object.keys(manifest).sort().join(',') !== 'bytes,bytesLabel,compatibleSaveFormats,entry,files,id,provenance,saveFormat,schema,version,webManifest') {
+    throw new Error('Release manifest contains unexpected fields.');
+  }
+  const paths = new Set();
+  let total = 0;
+  for (const file of manifest.files) {
+    if (!file || !safePath(file.path) || paths.has(file.path) || !Number.isSafeInteger(file.size) || file.size < 0 || !/^[a-f0-9]{64}$/.test(file.sha256)) {
+      throw new Error('Release inventory rejected.');
+    }
+    const target = new URL('releases/' + item.id + '/' + file.path, scope);
+    if (target.origin !== scope.origin || !target.pathname.startsWith(scope.pathname)) throw new Error('Release file escaped its package directory.');
+    paths.add(file.path); total += file.size;
+  }
+  if (!paths.has(manifest.entry) || !paths.has(manifest.webManifest) || total !== item.bytes) throw new Error('Release inventory is incomplete.');
+  const cache = await caches.open(cacheFor(item.id, item.sha256));
+  await cache.put(url.href, new Response(bytes, { headers: { 'Content-Type': 'application/json' } }));
+  return manifest;
 }
 
-async function serve(url, hash) {
+async function hasPackage(item, manifest) {
+  const cache = await caches.open(cacheFor(item.id, item.sha256));
+  const marker = await cache.match(new URL('.ready', scope).href);
+  if (marker?.headers.get('X-Dungeon-Package') !== item.sha256) return false;
+  for (const file of manifest.files) {
+    const url = new URL('releases/' + item.id + '/' + file.path, scope).href;
+    const response = await cache.match(url);
+    if (!response) return false;
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength !== file.size || await digest(bytes) !== file.sha256) return false;
+  }
+  return true;
+}
+
+async function prepare(item, clientId = 'migration', attemptId = 'migration:' + clientId) {
+  if (typeof attemptId !== 'string' || !attemptId || attemptId.length > 160) attemptId = 'worker-attempt-' + (++attemptSequence);
+  const attemptKey = clientId + '\n' + attemptId;
+  if (cancelledAttempts.has(attemptKey)) return { ready: false, cancelled: true, attemptId };
+  const manifest = await loadManifest(item);
+  if (await hasPackage(item, manifest)) return cancelledAttempts.has(attemptKey)
+    ? { ready: false, cancelled: true, attemptId }
+    : { ready: true, sha256: item.sha256, attemptId };
+  if (cancelledAttempts.has(attemptKey)) return { ready: false, cancelled: true, attemptId };
+  if (inflight.has(item.id)) {
+    const job = inflight.get(item.id);
+    job.attempts.set(attemptId, clientId);
+    const result = await job.promise;
+    return job.attempts.has(attemptId) ? { ...result, attemptId } : { ready: false, cancelled: true, attemptId };
+  }
+  const controller = new AbortController();
+  const jobState = { controller, attempts: new Map([[attemptId, clientId]]), promise: null };
+  const prepareTimeout = setTimeout(() => controller.abort(), 120000);
+  const job = (async () => {
+    const cacheName = cacheFor(item.id, item.sha256);
+    const cache = await caches.open(cacheName);
+    const marker = new URL('.ready', scope).href;
+    await cache.delete(marker);
+    try {
+      for (const file of manifest.files) {
+        const url = new URL('releases/' + item.id + '/' + file.path, scope).href;
+        const existing = await cache.match(url);
+        if (existing) {
+          const bytes = await existing.clone().arrayBuffer();
+          if (bytes.byteLength === file.size && await digest(bytes) === file.sha256) continue;
+          await cache.delete(url);
+        }
+        await cache.put(url, await verifiedFetch(url, file, controller.signal));
+      }
+      for (const file of manifest.files) {
+        if (!await cache.match(new URL('releases/' + item.id + '/' + file.path, scope).href)) throw new Error('Package did not complete.');
+      }
+      if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+      await cache.put(marker, new Response(null, { headers: { 'X-Dungeon-Package': item.sha256 } }));
+      return { ready: true, sha256: item.sha256 };
+    } catch (error) {
+      throw error;
+    }
+  })();
+  jobState.promise = job;
+  inflight.set(item.id, jobState);
   try {
-    const cache = await caches.open(releaseCache);
-    const cached = await cache.match(url);
-    if (cached) return cached;
-    const response = await verifiedResponse(url, hash);
-    await cache.put(url, response.clone());
-    return response;
-  } catch {
-    return new Response('This offline copy is incomplete. Reconnect and reload Dungeon.', {
-      status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    });
+    const result = await job;
+    return jobState.attempts.has(attemptId) ? { ...result, attemptId } : { ready: false, cancelled: true, attemptId };
+  } finally { clearTimeout(prepareTimeout); if (inflight.get(item.id) === jobState) inflight.delete(item.id); }
+}
+
+async function message(data, source) {
+  if (data.type === 'cancel') {
+    if (typeof data.attemptId !== 'string' || !data.attemptId || !source?.id) return { cancelled: false };
+    const key = source.id + '\n' + data.attemptId;
+    cancelledAttempts.set(key, Date.now());
+    while (cancelledAttempts.size > 1000) cancelledAttempts.delete(cancelledAttempts.keys().next().value);
+    const job = inflight.get(data.id);
+    if (job?.attempts.get(data.attemptId) === source.id) {
+      job.attempts.delete(data.attemptId);
+      if (job.attempts.size === 0) job.controller.abort();
+    }
+    return { cancelled: true };
   }
-}
-
-function isAppWindow(source) {
-  if (!source?.url) return false;
-  const url = new URL(source.url);
-  return url.origin === scope.origin && (url.pathname === scope.pathname || url.pathname === entryPath);
-}
-
-async function handleMessage(message, source) {
-  const { type, version, key } = message;
-  if (!await complete(await caches.open(releaseCache))) return { state: 'error', detail: 'The offline copy is incomplete.' };
-  if (type === 'status') return { state: 'ready', version: release.version, key: release.key };
-  if (version !== release.version || key !== release.key) return { state: 'blocked', detail: 'The waiting release changed. Check for updates again.' };
-  const others = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  if (others.some(client => client.id !== source.id && isAppWindow(client))) {
-    return { state: 'blocked', detail: 'Close the other Dungeon tabs or windows before applying the update.' };
+  if (data.type === 'activate') {
+    if (data.version !== release.version || data.key !== release.key || !await rootComplete()) return { state: 'blocked', detail: 'The launcher release changed or is incomplete.' };
+    await self.skipWaiting();
+    return { state: 'activating' };
   }
-  await self.skipWaiting();
-  return { state: 'activating' };
+  if (!await rootComplete()) return { state: 'error', detail: 'The verified launcher copy is incomplete.' };
+  if (data.type === 'upgrade-status') return { state: 'ready', version: release.version, key: release.key };
+  const catalogue = await loadCatalogue(data.type === 'refresh');
+  if (data.type === 'catalogue' || data.type === 'refresh') {
+    for (const item of catalogue.packages) await loadManifest(item);
+    return catalogue;
+  }
+  if (data.type === 'status' && !data.id) {
+    const current = catalogue.packages.find(entry => entry.id === migrationId);
+    const recovery = catalogue.packages.find(entry => entry.id === recoveryId);
+    if (!current || !recovery || current.id !== 'dungeon-0.1.21'
+      || current.id === recovery.id || current.version !== release.version) {
+      return { state: 'error', detail: 'The migration and recovery packages are missing or ambiguous.' };
+    }
+    const currentManifest = await loadManifest(current);
+    if (currentManifest.provenance?.kind !== 'launcher-native release' || currentManifest.version !== release.version) {
+      return { state: 'error', detail: 'The intended native package identity is missing or inconsistent.' };
+    }
+    const recoveryManifest = await loadManifest(recovery);
+    if (recovery.id !== 'dungeon-0.1.19-launcher-r04'
+      || recoveryManifest.version !== '0.1.19+launcher.r04'
+      || recoveryManifest.provenance?.kind !== 'adapted deployed release'
+      || recoveryManifest.provenance?.sourceVersion !== '0.1.19'
+      || recoveryManifest.provenance?.sourceDeploymentCommit !== '4b9296c14cbd60aed0f4b6c65c39bb1a00c4b40c'
+      || !/^[a-f0-9]{64}$/.test(recoveryManifest.provenance?.sourceWorkerKey || '')
+      || !/^[a-f0-9]{64}$/.test(recoveryManifest.provenance?.adaptationSha256 || '')
+      || !/^[a-f0-9]{64}$/.test(recoveryManifest.provenance?.adaptationFilesSha256 || '')) {
+      return { state: 'error', detail: 'The deployed 0.1.19 recovery provenance is invalid.' };
+    }
+    const currentResult = await prepare(current, source?.id, 'migration-current:' + source?.id);
+    const recoveryResult = await prepare(recovery, source?.id, 'migration-recovery:' + source?.id);
+    return currentResult.ready && recoveryResult.ready
+      ? { state: 'ready', version: release.version, key: release.key }
+      : { state: 'error', detail: 'The migration and verified recovery packages are not both ready.' };
+  }
+  const item = catalogue.packages.find(entry => entry.id === data.id);
+  if (!item) return { ready: false, detail: 'Unknown release identity.' };
+  const manifest = await loadManifest(item);
+  if (data.type === 'has') return { ready: await hasPackage(item, manifest), sha256: item.sha256 };
+  if (data.type === 'prepare') return await prepare(item, source?.id, data.attemptId);
+  if (data.type === 'status') return {
+    id: item.id, ready: await hasPackage(item, manifest), version: item.version, sha256: item.sha256,
+    saveFormat: manifest.saveFormat, compatibleSaveFormats: manifest.compatibleSaveFormats,
+    provenance: manifest.provenance,
+  };
+  return { state: 'error', detail: 'Unsupported worker request.' };
 }
 
-self.addEventListener('install', event => event.waitUntil(install()));
-self.addEventListener('activate', event => event.waitUntil(activate()));
+function packageFile(url) {
+  const prefix = scope.pathname + 'releases/';
+  if (!url.pathname.startsWith(prefix)) return null;
+  const parts = url.pathname.slice(prefix.length).split('/');
+  if (parts.length < 2 || !/^[a-z0-9][a-z0-9._+-]{0,79}$/.test(parts[0])) return null;
+  return { id: parts[0], path: parts.slice(1).join('/') };
+}
+
+self.addEventListener('install', event => event.waitUntil(installRoot()));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  await self.clients.claim();
+})()));
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-  const request = new URL(event.request.url);
-  const isEntry = event.request.mode === 'navigate' && request.origin === scope.origin
-    && (request.pathname === scope.pathname || request.pathname === entryPath);
-  const target = isEntry ? app : request.href;
-  const hash = files.get(target);
-  if (hash) event.respondWith(serve(target, hash));
+  const url = new URL(event.request.url);
+  if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  if (url.pathname === new URL(catalogueURL).pathname && !url.search) {
+    event.respondWith((async () => {
+      try { await loadCatalogue(); } catch { /* retain the last verified same-origin catalogue */ }
+      const cache = await caches.open(rootCache);
+      return (await cache.match(catalogueURL)) || new Response('The release catalogue is unavailable.', { status: 503 });
+    })());
+    return;
+  }
+  const rootFile = rootFiles.get(url.href);
+  if (rootFile || event.request.mode === 'navigate' && (url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(rootCache);
+      const cleanURL = new URL(url.href); cleanURL.search = ''; cleanURL.hash = '';
+      const response = await cache.match(rootFile ? cleanURL.href : new URL('index.html', scope).href);
+      if (response) return response;
+      return new Response('The verified launcher copy is unavailable. Reconnect to Dungeon.', { status: 503 });
+    })());
+    return;
+  }
+  const pkg = packageFile(url);
+  if (!pkg || !safePath(pkg.path)) return;
+  event.respondWith((async () => {
+    try {
+      const catalogue = await loadCatalogue();
+      const item = catalogue.packages.find(entry => entry.id === pkg.id);
+      if (!item) throw new Error('Unknown package.');
+      const manifest = await loadManifest(item);
+      const isEntryNavigation = event.request.mode === 'navigate' && pkg.path === manifest.entry;
+      if (url.search || url.hash) {
+        const params = url.searchParams;
+        if (!isEntryNavigation || params.get('package') !== item.id || params.get('launcher') !== scope.href
+          || [...params.keys()].sort().join(',') !== 'launcher,package') throw new Error('Package navigation context rejected.');
+      }
+      const canonicalURL = new URL('releases/' + item.id + '/' + pkg.path, scope).href;
+      if (pkg.path === 'release.json' && item.manifest === 'releases/' + item.id + '/release.json') {
+        const cache = await caches.open(cacheFor(item.id, item.sha256));
+        const response = await cache.match(canonicalURL);
+        if (response) return response;
+      }
+      const file = manifest.files.find(entry => entry.path === pkg.path);
+      if (!file || !await hasPackage(item, manifest)) throw new Error('Package is not verified locally.');
+      const cache = await caches.open(cacheFor(item.id, item.sha256));
+      return (await cache.match(isEntryNavigation ? canonicalURL : url.href)) || new Response('Verified package file unavailable.', { status: 503 });
+    } catch {
+      return new Response('This release is not ready. Return to the launcher and retry.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
+  })());
 });
 self.addEventListener('message', event => {
   const port = event.ports[0];
-  if (!port || !isAppWindow(event.source) || !['status', 'activate'].includes(event.data?.type)) return;
-  event.waitUntil(handleMessage(event.data, event.source)
-    .then(result => port.postMessage(result), () => port.postMessage({ state: 'error', detail: 'Unable to verify the offline copy.' })));
+  if (!port || !event.source?.url) return;
+  const source = new URL(event.source.url);
+  const rootClient = source.origin === scope.origin && source.pathname.startsWith(scope.pathname)
+    && [scope.pathname, scope.pathname + 'index.html'].includes(source.pathname);
+  const gameClient = source.origin === scope.origin && Boolean(packageFile(source));
+  if (!rootClient && !gameClient || event.data?.type === 'activate' && !rootClient) return;
+  event.waitUntil(message(event.data || {}, event.source).then(result => port.postMessage(result), error => port.postMessage({ ready: false, state: 'error', detail: error.message || 'Release verification failed.' })));
 });

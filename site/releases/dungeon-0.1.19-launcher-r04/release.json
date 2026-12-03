@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "id": "dungeon-0.1.19-launcher-r04",
+  "version": "0.1.19+launcher.r04",
+  "entry": "index.html",
+  "webManifest": "manifest.webmanifest",
+  "bytesLabel": "1.3 MiB",
+  "bytes": 1341325,
+  "saveFormat": "dungeon-expedition-v8",
+  "compatibleSaveFormats": [
+    "dungeon-expedition-v1",
+    "dungeon-expedition-v2",
+    "dungeon-expedition-v3",
+    "dungeon-expedition-v4",
+    "dungeon-expedition-v5",
+    "dungeon-expedition-v6",
+    "dungeon-expedition-v7",
+    "dungeon-expedition-v8",
+    "legacy-unversioned"
+  ],
+  "provenance": {
+    "kind": "adapted deployed release",
+    "sourceVersion": "0.1.19",
+    "sourceDeploymentCommit": "4b9296c14cbd60aed0f4b6c65c39bb1a00c4b40c",
+    "sourceWorkerKey": "57a854588f32c51bd815ebfdc91e87e24a92cbae370cffe59b1b62397d5ddb7d",
+    "adaptationSha256": "54c432b53a6024ad76ca4842fd75106ae243d782bad93cbb036f5edc6eee12d2",
+    "adaptationFilesSha256": "57fc3ad693984ce9f5d14b18591fd5debda649142e844f4b6051d5f5ba45335f"
+  },
+  "files": [
+    {
+      "path": "assets/index-DTSfoVsy.js",
+      "size": 1294979,
+      "sha256": "0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"
+    },
+    {
+      "path": "assets/index-DnAQUmeP.css",
+      "size": 21901,
+      "sha256": "55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"
+    },
+    {
+      "path": "icons/dungeon-192.png",
+      "size": 2846,
+      "sha256": "eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"
+    },
+    {
+      "path": "icons/dungeon-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "icons/dungeon-maskable-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "index.html",
+      "size": 8812,
+      "sha256": "6cdd9b711e9fede3d3ce8defd5a3fc2ebcd303dee4ef80a755751d5fea1af8c1"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "size": 582,
+      "sha256": "f301d69899f0f662ee30c34f474e07506e55f0b8429cea21b4f69c65c13c44a1"
+    },
+    {
+      "path": "recovery-bootstrap.js",
+      "size": 879,
+      "sha256": "8e935fca522891afe03ee924a76c63d892286437b6d85d3e67aa4cba0efb19f4"
+    }
+  ]
+}
