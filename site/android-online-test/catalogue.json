@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "latestId": "dungeon-android-online-test-0.1.48",
+  "packages": [
+    {
+      "id": "dungeon-android-online-test-0.1.48",
+      "version": "0.1.48+android-online-test",
+      "manifest": "release.json",
+      "manifestSize": 2707,
+      "sha256": "17bd1519b96ce402a191989c327e515f68be79901d9ae3560c9a63e9b0707a32",
+      "bytes": 1401129
+    }
+  ]
+}

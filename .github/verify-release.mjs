@@ -17,7 +17,7 @@ async function inventory(root, directory = '') {
     const info = await lstat(full);
     assert.ok(!info.isSymbolicLink(), 'Symlinks are forbidden: ' + path);
     if (entry.isDirectory()) {
-      assert.ok(['assets', 'icons', 'releases'].includes(path.split('/')[0]), 'Unexpected directory: ' + path);
+      assert.ok(['assets', 'icons', 'releases', 'android-online-test'].includes(path.split('/')[0]), 'Unexpected directory: ' + path);
       paths.push(...await inventory(root, path));
     } else {
       assert.ok(info.isFile(), 'Unexpected filesystem entry: ' + path);
@@ -46,6 +46,7 @@ export async function verifyRelease(root, version, expectedArtifact) {
     || path === 'emergency-diagnostics.js'
     || /^icons\/(?:dungeon-192|dungeon-512|dungeon-maskable-512)\.png$/.test(path)
     || /^assets\/index-[A-Za-z0-9_-]+\.(?:js|css)$/.test(path)
+    || /^android-online-test\/(?:index\.html|catalogue\.json|release\.json|manifest\.webmanifest|emergency-diagnostics\.js|icons\/(?:dungeon-192|dungeon-512|dungeon-maskable-512)\.png|assets\/[A-Za-z0-9_-]+\.(?:js|css))$/.test(path)
     || /^releases\/[a-z0-9][a-z0-9._+-]{0,79}\/(?:release\.json|index\.html|recovery-bootstrap\.js|emergency-diagnostics\.js|manifest\.webmanifest|icons\/(?:dungeon-192|dungeon-512|dungeon-maskable-512)\.png|assets\/[A-Za-z0-9_-]+\.(?:js|css))$/.test(path);
   assert.ok(paths.every(expectedPath), 'Publication allowlist rejects one or more files.');
   const actualFiles = paths.filter(path => path !== 'launcher-manifest.json');
@@ -136,7 +137,9 @@ export async function verifyRelease(root, version, expectedArtifact) {
 
   const rootManifest = JSON.parse(await readFile(join(root, 'manifest.webmanifest'), 'utf8'));
   assert.equal(rootManifest.id, './');
-  assert.equal(rootManifest.start_url, './');
+  assert.ok(rootManifest.start_url === './'
+    || rootManifest.start_url === './releases/' + catalogue.latestId + '/index.html?package=' + encodeURIComponent(catalogue.latestId) + '&launcher=../../',
+  'Root PWA start URL must remain at the launcher or target the verified current package.');
   assert.equal(rootManifest.scope, './');
   assert.equal(rootManifest.display, 'standalone');
   assert.equal(rootManifest.orientation, 'landscape');
@@ -155,7 +158,8 @@ export async function verifyRelease(root, version, expectedArtifact) {
   assert.equal(workerRelease.version, version);
   assert.equal(workerRelease.migrationId, catalogue.latestId);
   assert.equal(workerRelease.recoveryId, 'dungeon-0.1.19-launcher-r04');
-  const rootPaths = paths.filter(path => !path.startsWith('releases/') && path !== 'worker.js' && path !== 'launcher-manifest.json');
+  const rootPaths = paths.filter(path => !path.startsWith('releases/') && !path.startsWith('android-online-test/')
+    && path !== 'worker.js' && path !== 'launcher-manifest.json');
   const rootFiles = [];
   for (const path of rootPaths) {
     const bytes = await readFile(join(root, path));
@@ -163,6 +167,43 @@ export async function verifyRelease(root, version, expectedArtifact) {
   }
   assert.deepEqual(workerRelease.files, rootFiles, 'Root worker route inventory differs.');
   assert.equal(workerRelease.key, sha256(JSON.stringify(rootFiles)));
+  assert.ok(!workerRelease.files.some(file => file.path.startsWith('android-online-test/')),
+    'The parent launcher worker cannot own the dedicated online-test route.');
+  const testRoot = join(root, 'android-online-test');
+  const testManifest = JSON.parse(await readFile(join(testRoot, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(testManifest.name, 'Dungeon Android Online Test');
+  assert.equal(testManifest.short_name, 'Dungeon Test');
+  assert.equal(testManifest.scope, './');
+  assert.match(testManifest.start_url, /^\.\/index\.html\?package=dungeon-android-online-test-/);
+  assert.match(testManifest.start_url, /launcher=\.\/&online=1&dungeonTest=1$/);
+  const testCatalogue = JSON.parse(await readFile(join(testRoot, 'catalogue.json'), 'utf8'));
+  assert.equal(testCatalogue.schema, 1);
+  assert.equal(testCatalogue.packages.length, 1);
+  const testItem = testCatalogue.packages[0];
+  assert.equal(testCatalogue.latestId, testItem.id);
+  assert.match(testItem.id, /^dungeon-android-online-test-/);
+  assert.equal(testItem.manifest, 'release.json');
+  const testReleaseBytes = await readFile(join(testRoot, 'release.json'));
+  assert.equal(testReleaseBytes.length, testItem.manifestSize);
+  assert.equal(sha256(testReleaseBytes), testItem.sha256);
+  const testRelease = JSON.parse(testReleaseBytes);
+  assert.equal(testRelease.id, testItem.id);
+  assert.equal(testRelease.version, testItem.version);
+  assert.equal(testRelease.entry, 'index.html');
+  assert.equal(testRelease.webManifest, 'manifest.webmanifest');
+  assert.equal(testRelease.bytes, testItem.bytes);
+  const testFiles = await inventory(testRoot);
+  assert.deepEqual(testFiles, [...testRelease.files.map(file => file.path), 'catalogue.json', 'release.json'].sort());
+  for (const file of testRelease.files) {
+    const bytes = await readFile(join(testRoot, file.path));
+    assert.equal(bytes.length, file.size, 'Online test file size mismatch: ' + file.path);
+    assert.equal(sha256(bytes), file.sha256, 'Online test file digest mismatch: ' + file.path);
+  }
+  assert.ok(!testFiles.some(path => /(?:^|\/)worker\.js$/.test(path)), 'Online test must not contain a service worker.');
+  const testHtml = await readFile(join(testRoot, 'index.html'), 'utf8');
+  assert.match(testHtml, /manifest\.webmanifest/);
+  assert.match(testHtml, /assets\/index-[A-Za-z0-9_-]+\.js/);
+  assert.doesNotMatch(testHtml, /src="\/?src\/main\.js/);
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /new URL\('releases\/'/);
   return { version, key: workerRelease.key, packages: [...ids].sort(), files: listed, bytes: totalBytes, artifact };
