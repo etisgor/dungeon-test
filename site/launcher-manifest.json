@@ -4,7 +4,7 @@
   "entry": "index.html",
   "webManifest": "manifest.webmanifest",
   "budgetBytes": 943718400,
-  "totalBytes": 43131387,
+  "totalBytes": 43131721,
   "packages": [
     "dungeon-0.1.19-launcher-r04",
     "dungeon-0.1.21",
@@ -38,19 +38,19 @@
   ],
   "files": [
     {
-      "path": "android-online-test/assets/diagnostics-BnwqwIEI.js",
+      "path": "android-online-test/assets/diagnostics-BAvse1vb.js",
       "size": 3439,
-      "sha256": "7f5d5c9b6c13ab5b120b9084ebb455f912d74c6e742a70073bfc2b4851afc3fc"
+      "sha256": "1c6e1865d3288f21462c4d15b8e1172afe4a77fb884c32633bf49e624bba4297"
     },
     {
-      "path": "android-online-test/assets/index-ChzaQgRt.js",
-      "size": 7911,
-      "sha256": "36bd76d393ae0afe2e6cb1c80c599c3dd2112b772b97e174d743711689137490"
+      "path": "android-online-test/assets/index-D6kPeJzM.js",
+      "size": 7183,
+      "sha256": "6182d444aa33c2f4ec5089086bd6cdc578a98091339f9b5118de4f0b4b0eca2a"
     },
     {
-      "path": "android-online-test/assets/main-DpcRgQ8Y.js",
-      "size": 1283806,
-      "sha256": "76d1ea3c5b5e7a33bb06efc4121d65e7aa404e053eaf3cfa8f9a960b482d57f5"
+      "path": "android-online-test/assets/main-BDAkmgUA.js",
+      "size": 1285974,
+      "sha256": "035436befd160f8f15b55c213779d6b9a72bb4417e26fef6c1d1d615dbf83d1d"
     },
     {
       "path": "android-online-test/assets/main-_T4cLFMQ.css",
@@ -58,14 +58,9 @@
       "sha256": "77b3f3a3dc6e3575f999fa6586003c334fcbe8f18610862aee209f6573eab7f9"
     },
     {
-      "path": "android-online-test/assets/recovery-provenance-CCbV3bsJ.js",
-      "size": 774,
-      "sha256": "a5883a480b7c1f952ba721aca9185ef1e27580ce9e906ac62d0d257489667fa9"
-    },
-    {
-      "path": "android-online-test/assets/recovery-save-gate-vJKa55Rr.js",
-      "size": 849,
-      "sha256": "47c653e9b37246f82d2a889e1888e3960411ed8b7ffe108b66bf54d538c513f8"
+      "path": "android-online-test/assets/recovery-save-gate-DfpEk-WE.js",
+      "size": 961,
+      "sha256": "f9005c2575d265746c3c6ab76ad44c732e95e5b86058c3efd501fa789c39c3af"
     },
     {
       "path": "android-online-test/assets/save-file-CHmKwSBz.js",
@@ -75,12 +70,12 @@
     {
       "path": "android-online-test/catalogue.json",
       "size": 369,
-      "sha256": "dec6414c70034f56de47b79734b7ebbeb33c65f8ec36d2d828092b9cfe1e36f5"
+      "sha256": "c3d7fa3cb9328db690ce2cfe42b0dc9b72b7c8f7702c8d077fdebac2a71d943a"
     },
     {
       "path": "android-online-test/emergency-diagnostics.js",
-      "size": 2755,
-      "sha256": "894225fe9b52a8b45ffc5b50f90eb1c72a6900730ac9b65c7dd2dec88d6b0ea2"
+      "size": 2625,
+      "sha256": "4c75490b6d321eeb3f327c488e1f55a2fc3e943b54f86780979139d144e43b21"
     },
     {
       "path": "android-online-test/icons/dungeon-192.png",
@@ -99,18 +94,18 @@
     },
     {
       "path": "android-online-test/index.html",
-      "size": 12206,
-      "sha256": "2eff4db96990043b9cfec6e0291d4bc3a82667a575c73d1a459c50ba75fbad0c"
+      "size": 12167,
+      "sha256": "5df9c0929c17fd7fe576604ac8e1b717149ad6f79cc9b102bf0371b6ade68575"
     },
     {
       "path": "android-online-test/manifest.webmanifest",
-      "size": 816,
-      "sha256": "b92e28c4cc321cadc62c1096aaabf8b83f66a5f926510f9f701181000a18f1ac"
+      "size": 712,
+      "sha256": "597f6b062ee369c232804ba86077270c4ce6ce78efa13e27fb373b723e48f86f"
     },
     {
       "path": "android-online-test/release.json",
-      "size": 2707,
-      "sha256": "17bd1519b96ce402a191989c327e515f68be79901d9ae3560c9a63e9b0707a32"
+      "size": 2536,
+      "sha256": "5f885726a7df750dda0fa99553470e3c32ede21642f274decfaf4b1ffee18210"
     },
     {
       "path": "assets/index-BTTLRzEO.css",
@@ -1943,5 +1938,5 @@
       "sha256": "63067ae7e616ecd0494a59256e3efc2873080e75fdfd92184b5567fb12848358"
     }
   ],
-  "artifact": "3cf6650db795fd81f77ecef42b82130a7a0fffc161059c327a0a4ed439f37174"
+  "artifact": "9a61bcafa3501d1ba65caf4f1d7eb355d62232855b9c02fed0d5151930fa5037"
 }

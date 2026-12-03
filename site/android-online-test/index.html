@@ -54,9 +54,10 @@ SOFTWARE.
   <script src="./emergency-diagnostics.js"></script>
   <link rel="icon" href="./icons/dungeon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icons/dungeon-192.png">
-  <link rel="manifest" href="./manifest.webmanifest"><title>Dungeon Android Online Test</title>
-  <script type="module" crossorigin src="./assets/index-ChzaQgRt.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/diagnostics-BnwqwIEI.js">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>Dungeon Android Online Test</title>
+  <script type="module" crossorigin src="./assets/index-D6kPeJzM.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/diagnostics-BAvse1vb.js">
 </head>
 <body>
   <main class="shell">
@@ -65,7 +66,7 @@ SOFTWARE.
         <div class="map-header">
           <span class="map-location"><span class="location-dot" aria-hidden="true"></span><span id="floor-name">Floor 1</span></span>
           <button type="button" class="text-button" id="battle-chip" hidden>View encounter</button>
-          <span class="map-hint" id="world-status">Ready</span><span class="map-hint" id="build-id"></span>
+          <span class="map-hint" id="world-status">Ready</span>
         </div>
         <div id="world" tabindex="-1" aria-label="Dungeon world. Select a site to change the surrounding world; characters remain stationary."></div>
         <div class="world-controls">
@@ -136,7 +137,7 @@ SOFTWARE.
       <div class="settings-heading"><h3>Expedition data</h3><span id="version-info" class="version-info"></span></div>
       <p id="fullscreen-status" role="status"></p>
       <div class="actions"><button type="button" class="quiet-button" id="fullscreen" aria-describedby="fullscreen-status">Enter fullscreen</button><button type="button" class="quiet-button" id="export-save">Export backup</button></div>
-      <div class="actions"><button type="button" class="quiet-button" id="open-launcher">Return to launcher</button></div>
+      <div class="actions"><button type="button" class="quiet-button" id="open-launcher">Return to test entry</button></div>
       <details><summary>Client diagnostics</summary><pre id="diagnostic-log"></pre><div class="actions"><button type="button" id="copy-diagnostics">Copy log</button><button type="button" id="export-diagnostics">Export log</button><button type="button" id="report-diagnostics">Prepare GitHub report</button><button type="button" id="clear-diagnostics">Clear log</button></div></details>
       <p id="offline-status" role="status">The release library manages verified downloads and offline availability.</p><p id="save-status" role="status"></p>
     </section>

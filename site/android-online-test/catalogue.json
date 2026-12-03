@@ -6,9 +6,9 @@
       "id": "dungeon-android-online-test-0.1.48",
       "version": "0.1.48+android-online-test",
       "manifest": "release.json",
-      "manifestSize": 2707,
-      "sha256": "17bd1519b96ce402a191989c327e515f68be79901d9ae3560c9a63e9b0707a32",
-      "bytes": 1401129
+      "manifestSize": 2536,
+      "sha256": "5f885726a7df750dda0fa99553470e3c32ede21642f274decfaf4b1ffee18210",
+      "bytes": 1401634
     }
   ]
 }

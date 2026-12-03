@@ -1,9 +1,9 @@
 {
   "name": "Dungeon Android Online Test",
   "short_name": "Dungeon Test",
-  "description": "Online-only Android PWA test with saves and diagnostics isolated from production.",
+  "description": "Online-only Android PWA test with isolated saves and diagnostics.",
   "id": "./",
-  "start_url": "./index.html?package=dungeon-android-online-test-0.1.48&launcher=./&online=1&dungeonTest=1",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",

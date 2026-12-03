@@ -173,9 +173,9 @@ export async function verifyRelease(root, version, expectedArtifact) {
   const testManifest = JSON.parse(await readFile(join(testRoot, 'manifest.webmanifest'), 'utf8'));
   assert.equal(testManifest.name, 'Dungeon Android Online Test');
   assert.equal(testManifest.short_name, 'Dungeon Test');
+  assert.equal(testManifest.id, './');
+  assert.equal(testManifest.start_url, './', 'The installed online test must enter at its ordinary directory URL.');
   assert.equal(testManifest.scope, './');
-  assert.match(testManifest.start_url, /^\.\/index\.html\?package=dungeon-android-online-test-/);
-  assert.match(testManifest.start_url, /launcher=\.\/&online=1&dungeonTest=1$/);
   const testCatalogue = JSON.parse(await readFile(join(testRoot, 'catalogue.json'), 'utf8'));
   assert.equal(testCatalogue.schema, 1);
   assert.equal(testCatalogue.packages.length, 1);
@@ -204,6 +204,22 @@ export async function verifyRelease(root, version, expectedArtifact) {
   assert.match(testHtml, /manifest\.webmanifest/);
   assert.match(testHtml, /assets\/index-[A-Za-z0-9_-]+\.js/);
   assert.doesNotMatch(testHtml, /src="\/?src\/main\.js/);
+  const testScript = testHtml.match(/<script[^>]+src="\.\/(assets\/index-[A-Za-z0-9_-]+\.js)"/);
+  assert.ok(testScript, 'The online test entry script is missing.');
+  const testBootstrap = await readFile(join(testRoot, testScript[1]), 'utf8');
+  assert.ok(testBootstrap.includes(testItem.id), 'The fixed test identity is not embedded in the bootstrap.');
+  assert.ok(testBootstrap.includes('assetBase:"../"'), 'The test asset base must come from trusted build configuration.');
+  assert.doesNotMatch(testBootstrap, /searchParams|Online launch context rejected|serviceWorker/,
+    'Test startup must not depend on query parameters or service-worker control.');
+  const testGame = await readFile(join(testRoot, testRelease.files.find(file => /assets\/main-[A-Za-z0-9_-]+\.js$/.test(file.path)).path), 'utf8');
+  assert.ok(testGame.includes('dungeon-android-online-test-') && testGame.includes('dungeon-expedition-save-v3'),
+    'Test saves must use isolated local-storage keys.');
+  const testSaveGate = await readFile(join(testRoot, testRelease.files.find(file => /assets\/recovery-save-gate-[A-Za-z0-9_-]+\.js$/.test(file.path)).path), 'utf8');
+  assert.ok(testSaveGate.includes('dungeon-android-online-test-') && testSaveGate.includes('dungeon-expedition-save-v3'),
+    'Test recovery checks must inspect isolated local-storage keys.');
+  const testDiagnostics = await readFile(join(testRoot, testRelease.files.find(file => /assets\/diagnostics-[A-Za-z0-9_-]+\.js$/.test(file.path)).path), 'utf8');
+  assert.ok(testDiagnostics.includes('dungeon-android-online-test-dungeon-client-diagnostics-v1'),
+    'Test diagnostics must use isolated local-storage keys.');
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /new URL\('releases\/'/);
   return { version, key: workerRelease.key, packages: [...ids].sort(), files: listed, bytes: totalBytes, artifact };
