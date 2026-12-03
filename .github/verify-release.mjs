@@ -43,9 +43,10 @@ export async function verifyRelease(root, version, expectedArtifact) {
 
   const expectedPath = path => path === 'index.html' || path === 'manifest.webmanifest' || path === 'worker.js'
     || path === 'catalogue.json' || path === 'launcher-manifest.json' || path === 'recovery-adapter.js'
+    || path === 'emergency-diagnostics.js'
     || /^icons\/(?:dungeon-192|dungeon-512|dungeon-maskable-512)\.png$/.test(path)
     || /^assets\/index-[A-Za-z0-9_-]+\.(?:js|css)$/.test(path)
-    || /^releases\/[a-z0-9][a-z0-9._+-]{0,79}\/(?:release\.json|index\.html|recovery-bootstrap\.js|manifest\.webmanifest|icons\/(?:dungeon-192|dungeon-512|dungeon-maskable-512)\.png|assets\/[A-Za-z0-9_-]+\.(?:js|css))$/.test(path);
+    || /^releases\/[a-z0-9][a-z0-9._+-]{0,79}\/(?:release\.json|index\.html|recovery-bootstrap\.js|emergency-diagnostics\.js|manifest\.webmanifest|icons\/(?:dungeon-192|dungeon-512|dungeon-maskable-512)\.png|assets\/[A-Za-z0-9_-]+\.(?:js|css))$/.test(path);
   assert.ok(paths.every(expectedPath), 'Publication allowlist rejects one or more files.');
   const actualFiles = paths.filter(path => path !== 'launcher-manifest.json');
   const listed = manifest.files;
