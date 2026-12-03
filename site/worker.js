@@ -1,4 +1,4 @@
-const release = {"version":"0.1.47","key":"6d7fb8d64ca4dc15513c76e2a7190b9b80ba9ee7a475f9f9f1a844a2ddaf9e2f","files":[{"path":"assets/index-BTTLRzEO.css","size":2475,"sha256":"c170d2aa6dfbb79455242db1415acfe97e464f58cc75eb7fcdb84a99afc53640"},{"path":"assets/index-D9quqf9M.js","size":19871,"sha256":"4a34b9aa26ddfecaf904accb17a0d284a0d38e8fb2d2bf8c5d7e6bd7f791470e"},{"path":"assets/index-DTSfoVsy.js","size":1294979,"sha256":"0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"},{"path":"assets/index-DnAQUmeP.css","size":21901,"sha256":"55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"},{"path":"catalogue.json","size":7473,"sha256":"ff1bb8e165c11772d13eccd92802ae5f0f4432311344774ed9848fed687974c3"},{"path":"emergency-diagnostics.js","size":2597,"sha256":"b11f7766fe86edc30c341cf059231ce6f8a0c82cf663cc84a3a98e447fe1d3e2"},{"path":"icons/dungeon-192.png","size":2846,"sha256":"eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"},{"path":"icons/dungeon-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"icons/dungeon-maskable-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"index.html","size":2451,"sha256":"0f98065ff3788748a9e23be0e930dadd8986024b96138274a319ff0a2ac47cb5"},{"path":"manifest.webmanifest","size":582,"sha256":"f301d69899f0f662ee30c34f474e07506e55f0b8429cea21b4f69c65c13c44a1"},{"path":"recovery-adapter.js","size":33217,"sha256":"68556559bee03979b4f95b88df0ee0e41dae4747dfd7724a1556d5f6818e1069"}],"migrationId":"dungeon-0.1.47","recoveryId":"dungeon-0.1.19-launcher-r04"};
+const release = {"version":"0.1.48","key":"9a60a75a83180045257da70efad26c42c098d6e2c82a754bffaea9ceba436025","files":[{"path":"assets/index-BTTLRzEO.css","size":2475,"sha256":"c170d2aa6dfbb79455242db1415acfe97e464f58cc75eb7fcdb84a99afc53640"},{"path":"assets/index-BrYvB2Hr.js","size":19871,"sha256":"03a2d21c4a73eb3859d04dc7d2d4e83fbc062eaa090d655cb4215e7cedf6f8cf"},{"path":"assets/index-DTSfoVsy.js","size":1294979,"sha256":"0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"},{"path":"assets/index-DnAQUmeP.css","size":21901,"sha256":"55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"},{"path":"catalogue.json","size":7736,"sha256":"7a4a0ebce46e96bfeb02ebc0d98f4c4b73a815cf72f362a5af4db59f35840d5c"},{"path":"emergency-diagnostics.js","size":2597,"sha256":"b11f7766fe86edc30c341cf059231ce6f8a0c82cf663cc84a3a98e447fe1d3e2"},{"path":"icons/dungeon-192.png","size":2846,"sha256":"eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"},{"path":"icons/dungeon-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"icons/dungeon-maskable-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"index.html","size":2451,"sha256":"8487709480c7cc7c22fe5b3f0ff6f4dfb24c4a690f1b081f11971b2e89cf7099"},{"path":"manifest.webmanifest","size":582,"sha256":"f301d69899f0f662ee30c34f474e07506e55f0b8429cea21b4f69c65c13c44a1"},{"path":"recovery-adapter.js","size":33217,"sha256":"68556559bee03979b4f95b88df0ee0e41dae4747dfd7724a1556d5f6818e1069"}],"migrationId":"dungeon-0.1.48","recoveryId":"dungeon-0.1.19-launcher-r04"};
 const scope = new URL(self.registration.scope);
 const rootFiles = new Map(release.files.map(file => [new URL(file.path, scope).href, file]));
 const rootCache = 'dungeon-launcher:' + release.key;
@@ -378,6 +378,15 @@ self.addEventListener('fetch', event => {
   }
   const pkg = packageFile(url);
   if (!pkg || !safePath(pkg.path)) return;
+  if (event.request.mode === 'navigate' && pkg.path === 'index.html') {
+    const params = url.searchParams;
+    const launcher = new URL(params.get('launcher') || '', url);
+    if (params.get('online') === '1' && params.get('package') === pkg.id && launcher.href === scope.href
+      && [...params.keys()].sort().join(',') === 'launcher,online,package') {
+      event.respondWith(fetch(url.href, { cache: 'no-cache', credentials: 'same-origin', redirect: 'error' }));
+      return;
+    }
+  }
   event.respondWith((async () => {
     try {
       const catalogue = await loadCatalogue();
