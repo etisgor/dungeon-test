@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "latestId": "dungeon-0.1.44",
+  "latestId": "dungeon-0.1.45",
   "packages": [
     {
       "id": "dungeon-0.1.19-launcher-r04",
@@ -201,6 +201,14 @@
       "manifestSize": 2627,
       "sha256": "e3d03b0b892d4e2b00221cfda60941a980607bfb6c8b723e20f8954d78c913cf",
       "bytes": 1394702
+    },
+    {
+      "id": "dungeon-0.1.45",
+      "version": "0.1.45",
+      "manifest": "releases/dungeon-0.1.45/release.json",
+      "manifestSize": 2627,
+      "sha256": "dd3dd75e6f22af042890252874d0c0808f600dfee14412c82cdf166be79cfca4",
+      "bytes": 1397358
     }
   ]
 }
