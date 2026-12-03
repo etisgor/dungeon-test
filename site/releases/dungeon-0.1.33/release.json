@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "id": "dungeon-0.1.33",
+  "version": "0.1.33",
+  "entry": "index.html",
+  "webManifest": "manifest.webmanifest",
+  "bytesLabel": "1.3 MiB",
+  "bytes": 1390404,
+  "saveFormat": "dungeon-expedition-v11",
+  "compatibleSaveFormats": [
+    "dungeon-expedition-v1",
+    "dungeon-expedition-v2",
+    "dungeon-expedition-v3",
+    "dungeon-expedition-v4",
+    "dungeon-expedition-v5",
+    "dungeon-expedition-v6",
+    "dungeon-expedition-v7",
+    "dungeon-expedition-v8",
+    "dungeon-expedition-v9",
+    "dungeon-expedition-v10",
+    "dungeon-expedition-v11",
+    "legacy-unversioned"
+  ],
+  "provenance": {
+    "kind": "launcher-native release",
+    "sourceVersion": "0.1.33"
+  },
+  "files": [
+    {
+      "path": "assets/index-DENl5ol-.js",
+      "size": 4999,
+      "sha256": "8bd3b815f328f6acec9b6f4c0c76c865e1d856f5289e6e329e1ef16bc6212ab6"
+    },
+    {
+      "path": "assets/main-BZdse-Mk.js",
+      "size": 1284926,
+      "sha256": "22b45223a20d9729b462e8ab85bf7af95408ab0e8df1dfb43df34566ad4a7861"
+    },
+    {
+      "path": "assets/main-DzBplrea.css",
+      "size": 26311,
+      "sha256": "b75cc1c0bccea246bbc64690d7480eb71305388a71f42ce995c76b8ebd3a5e6b"
+    },
+    {
+      "path": "assets/recovery-provenance-LLULbeKk.js",
+      "size": 752,
+      "sha256": "87075260544e0437f2dce8272ddf88d558aeef15dcffbc9a2f730fbf3f3a766c"
+    },
+    {
+      "path": "assets/recovery-save-gate-BdQKnWWb.js",
+      "size": 849,
+      "sha256": "ff3ba2365c1108e0942d96e5fd93d26220b8bac002b9bad6663fb74b8336ec71"
+    },
+    {
+      "path": "assets/save-file-C5cEyMSI.js",
+      "size": 45989,
+      "sha256": "0716ead4fa9b122b57ddde0df10f695ca5fd117d4bb6c45f4feb5c967bbfae8d"
+    },
+    {
+      "path": "icons/dungeon-192.png",
+      "size": 2846,
+      "sha256": "eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"
+    },
+    {
+      "path": "icons/dungeon-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "icons/dungeon-maskable-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "index.html",
+      "size": 11745,
+      "sha256": "49d6a62a0205e3dd79c3ef5988db026b90946313aa27c323d2493b58ed31dba3"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "size": 661,
+      "sha256": "d4807a6cd171a9399e580242556ab8fc4d0740a7597eea9067b5a247f48f09b8"
+    }
+  ]
+}
