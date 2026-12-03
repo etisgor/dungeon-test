@@ -1,4 +1,4 @@
-const release = {"version":"0.1.43","key":"97104623ab3aa88d16aaceb0d07ecdaf43b04a86c38bcb0e9ca781cb0d776b79","files":[{"path":"assets/index-BTTLRzEO.css","size":2475,"sha256":"c170d2aa6dfbb79455242db1415acfe97e464f58cc75eb7fcdb84a99afc53640"},{"path":"assets/index-CLsPUXVM.js","size":13140,"sha256":"1e8342369b07e6e97b15069d5965f181f88a4167d4010195759f81f18cfbb340"},{"path":"assets/index-DTSfoVsy.js","size":1294979,"sha256":"0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"},{"path":"assets/index-DnAQUmeP.css","size":21901,"sha256":"55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"},{"path":"catalogue.json","size":6421,"sha256":"5ae2159441d93fef67424dd301e03d616fd9ae0fd07d6bb41adfe826aed2e438"},{"path":"icons/dungeon-192.png","size":2846,"sha256":"eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"},{"path":"icons/dungeon-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"icons/dungeon-maskable-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"index.html","size":2190,"sha256":"01ebb2283891fd69d9824d8337338784c29c7fdecc8018b7c35a2b5f7928c725"},{"path":"manifest.webmanifest","size":582,"sha256":"f301d69899f0f662ee30c34f474e07506e55f0b8429cea21b4f69c65c13c44a1"},{"path":"recovery-adapter.js","size":33217,"sha256":"68556559bee03979b4f95b88df0ee0e41dae4747dfd7724a1556d5f6818e1069"}],"migrationId":"dungeon-0.1.43","recoveryId":"dungeon-0.1.19-launcher-r04"};
+const release = {"version":"0.1.44","key":"7a311ce5bff0249408e7712449ddca79d5f16e47c3770cb2c6ac19632d8d39f4","files":[{"path":"assets/index-BJX4qy81.js","size":13674,"sha256":"84cf8796cdb80cf682c65f38afd6c62023846e2437fa66dbff982ca53c3930d3"},{"path":"assets/index-BTTLRzEO.css","size":2475,"sha256":"c170d2aa6dfbb79455242db1415acfe97e464f58cc75eb7fcdb84a99afc53640"},{"path":"assets/index-DTSfoVsy.js","size":1294979,"sha256":"0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"},{"path":"assets/index-DnAQUmeP.css","size":21901,"sha256":"55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"},{"path":"catalogue.json","size":6684,"sha256":"f207450a0778eed3f8503f6f30005c788c6c10e93971d70e1977874d47fd863c"},{"path":"icons/dungeon-192.png","size":2846,"sha256":"eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"},{"path":"icons/dungeon-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"icons/dungeon-maskable-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"index.html","size":2322,"sha256":"47986a337ed150930cd9e366b3cc894bce22da9e80b7778597af5998bccfbae6"},{"path":"manifest.webmanifest","size":582,"sha256":"f301d69899f0f662ee30c34f474e07506e55f0b8429cea21b4f69c65c13c44a1"},{"path":"recovery-adapter.js","size":33217,"sha256":"68556559bee03979b4f95b88df0ee0e41dae4747dfd7724a1556d5f6818e1069"}],"migrationId":"dungeon-0.1.44","recoveryId":"dungeon-0.1.19-launcher-r04"};
 const scope = new URL(self.registration.scope);
 const rootFiles = new Map(release.files.map(file => [new URL(file.path, scope).href, file]));
 const rootCache = 'dungeon-launcher:' + release.key;
@@ -101,6 +101,18 @@ async function rootComplete() {
     if (bytes.byteLength !== file.size || await digest(bytes) !== file.sha256) return false;
   }
   return true;
+}
+
+async function readRootFile(url, file) {
+  const cache = await caches.open(rootCache);
+  const cached = await cache.match(url);
+  if (cached) {
+    const bytes = await cached.clone().arrayBuffer();
+    if (bytes.byteLength === file.size && await digest(bytes) === file.sha256) return cached;
+  }
+  const repaired = await verifiedFetch(url, file);
+  await cache.put(url, repaired.clone());
+  return repaired;
 }
 
 async function loadCatalogue(force = false) {
@@ -355,11 +367,12 @@ self.addEventListener('fetch', event => {
   const rootFile = rootFiles.get(url.href);
   if (rootFile || event.request.mode === 'navigate' && (url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html')) {
     event.respondWith((async () => {
-      const cache = await caches.open(rootCache);
       const cleanURL = new URL(url.href); cleanURL.search = ''; cleanURL.hash = '';
-      const response = await cache.match(rootFile ? cleanURL.href : new URL('index.html', scope).href);
-      if (response) return response;
-      return new Response('The verified launcher copy is unavailable. Reconnect to Dungeon.', { status: 503 });
+      const target = rootFile ? cleanURL.href : new URL('index.html', scope).href;
+      const file = rootFile || rootFiles.get(target);
+      if (!file) return new Response('The verified launcher inventory is incomplete.', { status: 503 });
+      try { return await readRootFile(target, file); }
+      catch { return new Response('The launcher file could not be repaired. Reconnect and reload Dungeon.', { status: 503 }); }
     })());
     return;
   }
