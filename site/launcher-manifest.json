@@ -4,7 +4,7 @@
   "entry": "index.html",
   "webManifest": "manifest.webmanifest",
   "budgetBytes": 943718400,
-  "totalBytes": 41727037,
+  "totalBytes": 41727182,
   "packages": [
     "dungeon-0.1.19-launcher-r04",
     "dungeon-0.1.21",
@@ -89,8 +89,8 @@
     },
     {
       "path": "manifest.webmanifest",
-      "size": 582,
-      "sha256": "f301d69899f0f662ee30c34f474e07506e55f0b8429cea21b4f69c65c13c44a1"
+      "size": 727,
+      "sha256": "a1ba08558a1222521484b9e8cf4716f0d38598e96ece7c8dda2a3102558cc31b"
     },
     {
       "path": "recovery-adapter.js",
@@ -1865,8 +1865,8 @@
     {
       "path": "worker.js",
       "size": 25353,
-      "sha256": "33cdd166a17c7dfa6934ba85af5d98305d7c4fca3797ee22084035c324e404ea"
+      "sha256": "63067ae7e616ecd0494a59256e3efc2873080e75fdfd92184b5567fb12848358"
     }
   ],
-  "artifact": "f8f322d2bced35caa6e8b62ad971debc559fb64cd550ff793462d8c23ac1062c"
+  "artifact": "290e566b9a524b293b00d05581641cbd2079c524a21bb3109b82a8eb0f03b0b2"
 }
