@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Phaser 3.90.0
+The MIT License (MIT)
+
+Copyright (c) 2024 Richard Davey, Phaser Studio Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+EventEmitter3
+The MIT License (MIT)
+
+Copyright (c) 2014 Arnout Kazemier
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#111714">
+  <meta name="description" content="A touch-first dungeon expedition game.">
+  <link rel="icon" href="./icons/dungeon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/dungeon-192.png">
+  <title>Dungeon</title>
+  <script type="module" crossorigin src="./assets/index-Dsy3Ma2D.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <div class="layout">
+      <section class="world-card" aria-label="Dungeon world view">
+        <div class="map-header">
+          <span class="map-location"><span class="location-dot" aria-hidden="true"></span><span id="floor-name">Floor 1</span></span>
+          <button type="button" class="text-button" id="battle-chip" hidden>View encounter</button>
+          <span class="map-hint" id="world-status">Ready</span>
+        </div>
+        <div id="world" tabindex="-1" aria-label="Dungeon world. Tap to move or tap a discovered site to interact."></div>
+        <div class="world-controls">
+          <span id="camera-hint">Tap to move · tap a site to interact</span>
+        </div>
+      </section>
+    </div>
+    <nav class="icon-dock" aria-label="Expedition tools">
+      <button type="button" class="dock-button" id="inventory" aria-label="Character and inventory" title="Character and inventory"><span aria-hidden="true">♙</span><small>Character</small></button>
+      <button type="button" class="dock-button" id="roster" aria-label="Roster and formation" title="Roster and formation"><span aria-hidden="true">▦</span><small>Roster</small></button>
+      <button type="button" class="dock-button" id="camp" aria-label="Survivor camp" title="Survivor camp"><span aria-hidden="true">⌂</span><small>Camp</small></button>
+      <button type="button" class="dock-button" id="ai-settings" aria-label="AI configuration" title="AI configuration"><span aria-hidden="true">⚙</span><small>AI</small></button>
+      <button type="button" class="dock-button" id="enemy-editor" aria-label="Enemy editor" title="Enemy editor"><span aria-hidden="true">☠</span><small>Enemies</small></button>
+      <button type="button" class="dock-button" id="meters" aria-label="Combat meters" title="Combat meters"><span aria-hidden="true">◫</span><small>Meters</small></button>
+      <button type="button" class="dock-button" id="event-log" aria-label="Event log" title="Event log"><span aria-hidden="true">≡</span><small>Log</small></button>
+      <button type="button" class="dock-button" id="journal" aria-label="Journal and current objective" title="Journal and current objective"><span aria-hidden="true">▤</span><small>Journal</small></button>
+      <button type="button" class="dock-button" id="follow" aria-label="Camera follows party" title="Camera follows party" aria-pressed="true"><span aria-hidden="true">◎</span><small>Follow</small></button>
+      <button type="button" class="dock-button" id="help" aria-label="Settings and controls" title="Settings and controls"><span aria-hidden="true">⚙</span><small>Settings</small></button>
+    </div>
+  </main>
+
+  <dialog class="sheet foundation-sheet roster-panel" id="roster-view" aria-labelledby="roster-title"><div class="sheet-heading"><div><p class="chapter">Party management</p><h2 id="roster-title">Roster &amp; formation</h2></div><button type="button" class="quiet-button" data-close="roster-view">Close</button></div><p id="roster-instructions">Choose a character, then choose a formation cell. Equal footprints can swap atomically.</p><div id="roster-content"></div><p id="roster-status" role="status"></p></dialog>
+  <dialog class="sheet foundation-sheet" id="camp-view" aria-labelledby="camp-title"><div class="sheet-heading"><div><p class="chapter">Survivor refuge</p><h2 id="camp-title">Camp</h2></div><button type="button" class="quiet-button" data-close="camp-view">Close</button></div><div id="camp-content"></div></dialog>
+  <dialog class="sheet foundation-sheet" id="ai-view" aria-labelledby="ai-title"><div class="sheet-heading"><div><p class="chapter">Automation</p><h2 id="ai-title">AI configuration</h2></div><button type="button" class="quiet-button" data-close="ai-view">Close</button></div><div id="ai-content"></div></dialog>
+  <dialog class="sheet foundation-sheet" id="enemy-view" aria-labelledby="enemy-title"><div class="sheet-heading"><div><p class="chapter">Encounter tools</p><h2 id="enemy-title">Enemy editor</h2></div><button type="button" class="quiet-button" data-close="enemy-view">Close</button></div><div id="enemy-content"></div></dialog>
+  <dialog class="sheet foundation-sheet" id="meters-view" aria-labelledby="meters-title"><div class="sheet-heading"><h2 id="meters-title">Combat meters</h2><button type="button" class="quiet-button" data-close="meters-view">Close</button></div><div id="meters-content"></div></dialog>
+  <dialog class="sheet foundation-sheet" id="logs-view" aria-labelledby="logs-title"><div class="sheet-heading"><h2 id="logs-title">Event log</h2><button type="button" class="quiet-button" data-close="logs-view">Close</button></div><div id="logs-content"></div></dialog>
+
+  <dialog class="sheet combat-sheet" id="combat-view" aria-labelledby="combat-title">
+    <div class="sheet-heading"><div><p class="chapter" id="combat-phase">Active encounter</p><h2 id="combat-title">Encounter</h2></div><button type="button" class="quiet-button icon-action" id="close-combat" data-icon="map" aria-label="World view" title="World view"></button></div>
+    <div id="arena" class="arena"></div>
+    <p id="combat-message" class="combat-message" role="status"></p>
+    <div class="combat-actions" id="combat-actions">
+      <button type="button" class="primary-button icon-action" id="brace" data-icon="brace" aria-label="Brace" title="Brace"></button>
+      <button type="button" class="quiet-button icon-action" id="combat-bandage" data-icon="bandage"><span class="combat-count"></span></button>
+      <button type="button" class="quiet-button icon-action" id="combat-potion" data-icon="potion"><span class="combat-count"></span></button>
+      <button type="button" class="quiet-button icon-action" id="mode"></button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet inventory-sheet" id="inventory-view" aria-labelledby="inventory-title">
+    <div class="sheet-heading"><h2 id="inventory-title">Character &amp; inventory</h2><button type="button" class="quiet-button" id="close-inventory">Close</button></div>
+    <div id="inventory-content"></div>
+    <p id="inventory-status" class="inventory-status" role="status"></p>
+  </dialog>
+
+  <dialog class="sheet journal-sheet" id="journal-view" aria-labelledby="journal-title">
+    <div class="sheet-heading"><h2 id="journal-title">Journal</h2><button type="button" class="quiet-button" id="close-journal">Close</button></div>
+    <div id="journal-content"></div>
+  </dialog>
+
+  <dialog class="sheet site-sheet" id="site-view" aria-labelledby="site-title">
+    <div class="sheet-heading"><h2 id="site-title"></h2><button type="button" class="quiet-button" id="close-site">Close</button></div>
+    <div id="site-content"></div>
+  </dialog>
+
+  <dialog class="sheet help-sheet" id="help-view" aria-labelledby="help-title">
+    <div class="sheet-heading"><div><p class="chapter">Field guide</p><h2 id="help-title">Controls</h2></div><button type="button" class="quiet-button" id="close-help">Close</button></div>
+    <dl>
+      <div><dt>Move</dt><dd>Tap the world to move. Tap a discovered site to travel there and open its interaction window.</dd></div>
+      <div><dt>Camera</dt><dd>Tap the camera icon to pause party-follow. Swipe the world to pan while follow is off.</dd></div>
+      <div><dt>Inventory</dt><dd>Single-tap to select or deselect. Double-tap backpack gear to equip it or equipped gear to unequip it. Drag items to equipment or backpack slots.</dd></div>
+      <div><dt>Journal</dt><dd>Open Journal to review your current objective.</dd></div>
+      <div><dt>Combat</dt><dd>Attacks resolve automatically. In assisted mode, tap Brace to reduce the next hit. Consumables are also in Character.</dd></div>
+      <div><dt>Resources</dt><dd>Ore, pelts, and relics take backpack space. Manage them with the same inventory controls as other items.</dd></div>
+    </dl>
+    <section class="settings-actions" aria-label="Save and update">
+      <div class="settings-heading"><h3>Expedition data</h3><span id="version-info" class="version-info"></span></div>
+      <p id="fullscreen-status" role="status"></p>
+      <div class="actions"><button type="button" class="quiet-button" id="fullscreen" aria-describedby="fullscreen-status">Enter fullscreen</button><button type="button" class="quiet-button" id="save-now">Save</button><button type="button" class="quiet-button" id="export-save">Export</button><button type="button" class="quiet-button" id="import-save">Import</button></div>
+      <input type="file" id="save-file" accept="application/json,.json" hidden>
+      <div class="actions"><button type="button" class="quiet-button" id="open-launcher">Release library</button><button type="button" class="quiet-button" id="new-game">Restart expedition</button></div>
+      <p id="offline-status" role="status">The release library manages verified downloads and offline availability.</p><p id="save-status" role="status"></p>
+    </section>
+  </dialog>
+</body>
+</html>
