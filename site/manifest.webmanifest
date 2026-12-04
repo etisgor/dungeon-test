@@ -3,7 +3,7 @@
   "short_name": "Dungeon",
   "description": "The Dungeon expedition playtest.",
   "id": "./",
-  "start_url": "./releases/dungeon-0.1.50/index.html?package=dungeon-0.1.50&launcher=../../",
+  "start_url": "./releases/dungeon-0.1.52/index.html?package=dungeon-0.1.52&launcher=../../",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
