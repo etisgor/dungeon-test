@@ -10,8 +10,8 @@
   <link rel="apple-touch-icon" href="./icons/dungeon-192.png">
   <title>Dungeon</title>
   <script src="./emergency-diagnostics.js"></script>
-  <script type="module" crossorigin src="./assets/index-CT9CtOw7.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BTTLRzEO.css">
+  <script type="module" crossorigin src="./assets/index-BR6sXpSq.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-zQ73H50q.css">
 </head>
 <body>
   <main class="launcher" aria-labelledby="title">
@@ -24,11 +24,14 @@
     <button id="toggle-older-releases" class="quiet-button" type="button" aria-expanded="false" hidden>Show older versions</button>
     <section id="release-list" class="release-list" aria-label="Available releases"></section>
     <section id="release-actions" class="release-actions" hidden>
+      <button id="update-release" class="quiet-button" type="button" hidden>Update game</button>
       <button id="play-release" class="primary-button" type="button">Play selected release</button>
       <button id="retry-release" class="quiet-button" type="button" hidden>Retry download</button>
       <button id="cancel-release" class="quiet-button" type="button" hidden>Cancel download</button>
     </section>
-    <footer><span id="library-note">A verified local copy can be played offline.</span><a href="./?recovery=1">Return to launcher</a></footer>
+    <button id="export-save" class="quiet-button launcher-backup" type="button">Export save backup</button>
+    <p id="backup-status" class="backup-status" role="status" aria-live="polite"></p>
+    <footer><span id="library-note">A verified local copy can be played offline.</span></footer>
   <details class="client-diagnostics"><summary>Client diagnostics</summary><pre id="diagnostic-log" aria-live="polite"></pre><div class="actions"><button id="copy-diagnostics" type="button">Copy log</button><button id="export-diagnostics" type="button">Export log</button><button id="report-diagnostics" type="button">Prepare GitHub report</button><button id="clear-diagnostics" type="button">Clear log</button></div></details>
   </main>
 </body>
