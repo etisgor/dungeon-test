@@ -1,5 +1,5 @@
 (() => {
-  const key = 'dungeon-android-online-test-dungeon-client-diagnostics-v1';
+  const key = 'dungeon-client-diagnostics-v1';
   const limit = 250;
   const clean = value => String(value ?? '')
     .replace(/https?:\/\/[^\s"'<>]+/gi, '[URL]')
