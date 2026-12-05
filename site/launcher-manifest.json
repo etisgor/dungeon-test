@@ -4,7 +4,7 @@
   "entry": "index.html",
   "webManifest": "manifest.webmanifest",
   "budgetBytes": 943718400,
-  "totalBytes": 50323909,
+  "totalBytes": 50323786,
   "packages": [
     "dungeon-0.1.19-launcher-r04",
     "dungeon-0.1.21",
@@ -44,6 +44,11 @@
   ],
   "files": [
     {
+      "path": "assets/index-B7-uJjCB.js",
+      "size": 57353,
+      "sha256": "59a165297792ef7c57ca900ea9cbc09f8492c5c4fd7cd87b405a36cd639bc6ff"
+    },
+    {
       "path": "assets/index-DTSfoVsy.js",
       "size": 1294979,
       "sha256": "0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"
@@ -52,11 +57,6 @@
       "path": "assets/index-DnAQUmeP.css",
       "size": 21901,
       "sha256": "55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"
-    },
-    {
-      "path": "assets/index-XXH2q1Pr.js",
-      "size": 58465,
-      "sha256": "d48841369669c851b93db5a54cd59212cefa2444f37c72dfaf8118f3a4befb0a"
     },
     {
       "path": "assets/index-zQ73H50q.css",
@@ -90,13 +90,13 @@
     },
     {
       "path": "index.html",
-      "size": 2696,
-      "sha256": "57d48242b569e6f255bcf8c1cef4fd507e8292dc57b53bf537c532174e41de44"
+      "size": 2387,
+      "sha256": "1c0facd0d7faea1ea35f0c46f785528fdd4b68488b839891afeacc3c4dbd3d80"
     },
     {
       "path": "manifest.webmanifest",
-      "size": 727,
-      "sha256": "8cb55f226de09ee1132de1df2d0358df5c7a12d1cc2562ac001be67ca12897cc"
+      "size": 664,
+      "sha256": "40c697df1ec59c2994531442adfa9dec3e0e45b22fc2c6a0ac3a37efc3e5bb76"
     },
     {
       "path": "recovery-adapter.js",
@@ -2290,9 +2290,9 @@
     },
     {
       "path": "worker.js",
-      "size": 25353,
-      "sha256": "e1fafaece9251c7c23c995100f6f906ae0a312fa5dec660e29fb438f070faa0b"
+      "size": 26714,
+      "sha256": "6cc0340144f36ebb0f7caed7fb082d587bc666f02bc192187b0ddd7904f75e8b"
     }
   ],
-  "artifact": "9329f40affc6d5903c580a5ef5b2c303eb727fa4938362636d4a58756efc285d"
+  "artifact": "43d672d445a062ef99247ed4a0d78a9baa56c6090aceb4a76bc7dda5de17eb80"
 }

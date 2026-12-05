@@ -136,7 +136,7 @@ export async function verifyRelease(root, version, expectedArtifact) {
 
   const rootManifest = JSON.parse(await readFile(join(root, 'manifest.webmanifest'), 'utf8'));
   assert.equal(rootManifest.id, './');
-  assert.ok(rootManifest.start_url === './'
+  assert.ok(rootManifest.start_url === './' || rootManifest.start_url === './index.html'
     || rootManifest.start_url === './releases/' + catalogue.latestId + '/index.html?package=' + encodeURIComponent(catalogue.latestId) + '&launcher=../../',
   'Root PWA start URL must remain at the launcher or target the verified current package.');
   assert.equal(rootManifest.scope, './');
@@ -158,14 +158,18 @@ export async function verifyRelease(root, version, expectedArtifact) {
   assert.equal(workerRelease.migrationId, catalogue.latestId);
   assert.equal(workerRelease.recoveryId, 'dungeon-0.1.19-launcher-r04');
   const rootPaths = paths.filter(path => !path.startsWith('releases/')
-    && path !== 'worker.js' && path !== 'launcher-manifest.json');
+    && path !== 'worker.js' && path !== 'launcher-manifest.json' && path !== 'catalogue.json');
   const rootFiles = [];
   for (const path of rootPaths) {
     const bytes = await readFile(join(root, path));
     rootFiles.push({ path, size: bytes.length, sha256: sha256(bytes) });
   }
   assert.deepEqual(workerRelease.files, rootFiles, 'Root worker route inventory differs.');
-  assert.equal(workerRelease.key, sha256(JSON.stringify(rootFiles)));
+  const workerTemplate = worker.replace(/^const release = \{[^\n]+\};$/m, 'const release = /* RELEASE */ null;');
+  assert.notEqual(workerTemplate, worker, 'Root worker release metadata is missing.');
+  assert.equal(workerRelease.key, sha256(JSON.stringify({ files: rootFiles, worker: workerTemplate })));
+  assert.equal(workerRelease.launcherVersion, workerRelease.key);
+  assert.equal(workerRelease.migrationVersion, version);
   assert.match(worker, /self\.skipWaiting\(\)/);
   assert.match(worker, /new URL\('releases\/'/);
   return { version, key: workerRelease.key, packages: [...ids].sort(), files: listed, bytes: totalBytes, artifact };

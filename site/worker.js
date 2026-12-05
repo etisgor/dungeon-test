@@ -1,4 +1,4 @@
-const release = {"version":"0.1.57","key":"9168b24172b520149ecacea9e464adbda65a0dda5d277f478bba689425dc75c0","files":[{"path":"assets/index-DTSfoVsy.js","size":1294979,"sha256":"0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"},{"path":"assets/index-DnAQUmeP.css","size":21901,"sha256":"55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"},{"path":"assets/index-XXH2q1Pr.js","size":58465,"sha256":"d48841369669c851b93db5a54cd59212cefa2444f37c72dfaf8118f3a4befb0a"},{"path":"assets/index-zQ73H50q.css","size":2480,"sha256":"32cce54321e98c4e059003d06718122c9efb5668c3f64e024c31c27cbaba3b37"},{"path":"catalogue.json","size":9314,"sha256":"a754e6852c93aa62cbc349879a5d59f61067fd0bce3d3628aa1acada6bb179a5"},{"path":"emergency-diagnostics.js","size":2597,"sha256":"b11f7766fe86edc30c341cf059231ce6f8a0c82cf663cc84a3a98e447fe1d3e2"},{"path":"icons/dungeon-192.png","size":2846,"sha256":"eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"},{"path":"icons/dungeon-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"icons/dungeon-maskable-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"index.html","size":2696,"sha256":"57d48242b569e6f255bcf8c1cef4fd507e8292dc57b53bf537c532174e41de44"},{"path":"manifest.webmanifest","size":727,"sha256":"8cb55f226de09ee1132de1df2d0358df5c7a12d1cc2562ac001be67ca12897cc"},{"path":"recovery-adapter.js","size":33217,"sha256":"68556559bee03979b4f95b88df0ee0e41dae4747dfd7724a1556d5f6818e1069"}],"migrationId":"dungeon-0.1.57","recoveryId":"dungeon-0.1.19-launcher-r04"};
+const release = {"version":"0.1.57","migrationVersion":"0.1.57","launcherVersion":"ad1ff6789de535c771f319efec11909b1c5f09d89e649a8c453d297926e3e783","key":"ad1ff6789de535c771f319efec11909b1c5f09d89e649a8c453d297926e3e783","files":[{"path":"assets/index-B7-uJjCB.js","size":57353,"sha256":"59a165297792ef7c57ca900ea9cbc09f8492c5c4fd7cd87b405a36cd639bc6ff"},{"path":"assets/index-DTSfoVsy.js","size":1294979,"sha256":"0cf9001eb46b310047e63787bba16e9376ca8104da30b4a596812ee96c340f79"},{"path":"assets/index-DnAQUmeP.css","size":21901,"sha256":"55e9e027c418effb69d7c6650a4b2d8f3a71972c77831f069652728ff48631f5"},{"path":"assets/index-zQ73H50q.css","size":2480,"sha256":"32cce54321e98c4e059003d06718122c9efb5668c3f64e024c31c27cbaba3b37"},{"path":"emergency-diagnostics.js","size":2597,"sha256":"b11f7766fe86edc30c341cf059231ce6f8a0c82cf663cc84a3a98e447fe1d3e2"},{"path":"icons/dungeon-192.png","size":2846,"sha256":"eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"},{"path":"icons/dungeon-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"icons/dungeon-maskable-512.png","size":5663,"sha256":"4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"},{"path":"index.html","size":2387,"sha256":"1c0facd0d7faea1ea35f0c46f785528fdd4b68488b839891afeacc3c4dbd3d80"},{"path":"manifest.webmanifest","size":664,"sha256":"40c697df1ec59c2994531442adfa9dec3e0e45b22fc2c6a0ac3a37efc3e5bb76"},{"path":"recovery-adapter.js","size":33217,"sha256":"68556559bee03979b4f95b88df0ee0e41dae4747dfd7724a1556d5f6818e1069"}],"migrationId":"dungeon-0.1.57","recoveryId":"dungeon-0.1.19-launcher-r04"};
 const scope = new URL(self.registration.scope);
 const rootFiles = new Map(release.files.map(file => [new URL(file.path, scope).href, file]));
 const rootCache = 'dungeon-launcher:' + release.key;
@@ -81,6 +81,14 @@ async function installRoot() {
         const bytes = await existing.clone().arrayBuffer();
         if (bytes.byteLength === file.size && await digest(bytes) === file.sha256) continue;
       }
+      let reused = null;
+      for (const name of (await caches.keys()).filter(value => value.startsWith('dungeon-launcher:') && value !== rootCache)) {
+        const prior = await (await caches.open(name)).match(url);
+        if (!prior) continue;
+        const bytes = await prior.clone().arrayBuffer();
+        if (bytes.byteLength === file.size && await digest(bytes) === file.sha256) { reused = prior; break; }
+      }
+      if (reused) { await cache.put(url, reused); continue; }
       await cache.put(url, await verifiedFetch(url, file));
     }
     await cache.put(markerURL, new Response(null, { headers: { 'X-Dungeon-Release': release.key } }));
@@ -160,10 +168,11 @@ function validateCatalogue(value) {
   if (!seen.has(value.latestId)) throw new Error('Catalogue latest identity rejected.');
 }
 
-async function loadManifest(item) {
+async function loadManifest(item, { network = true } = {}) {
   const url = new URL(item.manifest, scope);
   let bytes;
   try {
+    if (!network) throw new Error('Use retained release metadata.');
     const response = await boundedFetch(url.href, maxManifestBytes);
     bytes = await response.arrayBuffer();
     if (bytes.byteLength > maxManifestBytes || bytes.byteLength !== item.manifestSize || await digest(bytes) !== item.sha256) {
@@ -287,27 +296,41 @@ async function message(data, source) {
     return { cancelled: true };
   }
   if (data.type === 'activate') {
-    if (data.version !== release.version || data.key !== release.key || !await rootComplete()) return { state: 'blocked', detail: 'The launcher release changed or is incomplete.' };
+    if (data.version !== release.launcherVersion || data.key !== release.key || !await rootComplete()) return { state: 'blocked', detail: 'The launcher release changed or is incomplete.' };
     await self.skipWaiting();
     return { state: 'activating' };
   }
   if (!await rootComplete()) return { state: 'error', detail: 'The verified launcher copy is incomplete.' };
-  if (data.type === 'upgrade-status') return { state: 'ready', version: release.version, key: release.key };
+  if (data.type === 'upgrade-status') return { state: 'ready', version: release.launcherVersion, key: release.key };
   const catalogue = await loadCatalogue(data.type === 'refresh');
   if (data.type === 'catalogue' || data.type === 'refresh') {
-    for (const item of catalogue.packages) await loadManifest(item);
     return catalogue;
+  }
+  if (data.type === 'latest-local') {
+    const ordered = [...catalogue.packages].sort((left, right) => {
+      const a = left.version.split('+', 1)[0].split('.').map(Number);
+      const b = right.version.split('+', 1)[0].split('.').map(Number);
+      for (let index = 0; index < 3; index += 1) if (a[index] !== b[index]) return b[index] - a[index];
+      return right.version.localeCompare(left.version);
+    });
+    for (const item of ordered) {
+      try {
+        const manifest = await loadManifest(item, { network: false });
+        if (await hasPackage(item, manifest)) return { id: item.id, version: item.version };
+      } catch { /* this historical package has no retained verified metadata */ }
+    }
+    return { id: null };
   }
   if (data.type === 'status' && !data.id) {
     const current = catalogue.packages.find(entry => entry.id === migrationId);
     const recovery = catalogue.packages.find(entry => entry.id === recoveryId);
-    if (!current || !recovery || current.id !== 'dungeon-' + release.version
-      || current.id === recovery.id || current.version !== release.version) {
+    if (!current || !recovery || current.id !== 'dungeon-' + release.migrationVersion
+      || current.id === recovery.id || current.version !== release.migrationVersion) {
       return { state: 'error', detail: 'The migration and recovery packages are missing or ambiguous.' };
     }
     const currentManifest = await loadManifest(current);
     if (currentManifest.provenance?.kind !== 'launcher-native release'
-      || currentManifest.provenance?.sourceVersion !== release.version || currentManifest.version !== release.version) {
+      || currentManifest.provenance?.sourceVersion !== release.migrationVersion || currentManifest.version !== release.migrationVersion) {
       return { state: 'error', detail: 'The intended native package identity is missing or inconsistent.' };
     }
     const recoveryManifest = await loadManifest(recovery);
@@ -324,12 +347,13 @@ async function message(data, source) {
     const currentResult = await prepare(current, source?.id, 'migration-current:' + source?.id);
     const recoveryResult = await prepare(recovery, source?.id, 'migration-recovery:' + source?.id);
     return currentResult.ready && recoveryResult.ready
-      ? { state: 'ready', version: release.version, key: release.key }
+      ? { state: 'ready', version: release.launcherVersion, key: release.key }
       : { state: 'error', detail: 'The migration and verified recovery packages are not both ready.' };
   }
   const item = catalogue.packages.find(entry => entry.id === data.id);
   if (!item) return { ready: false, detail: 'Unknown release identity.' };
   const manifest = await loadManifest(item);
+  if (data.type === 'manifest') return manifest;
   if (data.type === 'has') return { ready: await hasPackage(item, manifest), sha256: item.sha256 };
   if (data.type === 'prepare') return await prepare(item, source?.id, data.attemptId);
   if (data.type === 'status') return {
