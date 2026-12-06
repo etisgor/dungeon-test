@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#101815">
+  <meta name="description" content="Explore a seeded labyrinth, craft supplies, and fight through individual initiative turns.">
+  <script src="./emergency-diagnostics.js"></script>
+  <link rel="icon" href="./icons/dungeon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/dungeon-192.png">
+  <title>Dungeon · Experimental slice</title>
+  <script type="module" crossorigin src="./assets/index-k8L9Us1f.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/diagnostics-CaJeLOcR.js">
+</head>
+<body>
+  <main class="slice-shell">
+    <header class="slice-header">
+      <div><p class="eyebrow">Experimental gameplay slice</p><h1>Dungeon</h1></div>
+      <div class="header-meta"><span id="expedition-label">Floor 1 · Expedition 1</span><span id="gold-count">0 gold · 0 souls</span></div>
+    </header>
+
+    <section class="hero-strip" aria-label="Party health">
+      <div id="party-status" class="party-status"></div>
+      <p id="world-status" class="world-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <div class="slice-columns">
+      <section class="main-column" aria-label="Expedition">
+        <section id="exploration-section" class="surface exploration-section">
+          <div class="section-heading"><div><p class="eyebrow">Current location</p><h2 id="location-name">Broken portal</h2></div><span class="compass-mark" aria-hidden="true">✦</span></div>
+          <p id="location-description" class="location-description"></p>
+          <div id="room-actions" class="room-actions" hidden></div>
+          <div class="map-heading"><div><p class="eyebrow">First floor</p><h3>Connected locations</h3></div><span>Seeded route</span></div>
+          <ol id="route-map" class="route-map" aria-label="Connected labyrinth locations"></ol>
+          <section id="new-expedition-panel" class="completion-panel" hidden>
+            <div><p class="eyebrow">Expedition complete</p><h3>The stair is open</h3><p>Start a new expedition to generate another floor. Your inventory and equipment travel with you.</p></div>
+            <button type="button" id="new-expedition" class="primary-button">Generate next expedition</button>
+          </section>
+        </section>
+
+        <section id="battle-section" class="surface battle-section" hidden aria-labelledby="turn-heading">
+          <div class="section-heading"><div><p class="eyebrow">Encounter</p><h2 id="turn-heading">Your turn</h2></div><span class="initiative-mark" aria-hidden="true">⚔</span></div>
+          <p id="combat-guidance" class="location-description"></p>
+          <h3 class="subheading">Upcoming initiative</h3>
+          <ol id="initiative-order" class="initiative-order"></ol>
+          <div id="battlefield" class="battlefield" role="group" aria-label="Shared battlefield grid"></div>
+          <div id="battle-actions" class="battle-actions"></div>
+        </section>
+      </section>
+
+      <aside class="side-column" aria-label="Expedition resources and crafting">
+        <section class="surface inventory-panel">
+          <div class="map-heading"><div><p class="eyebrow">Supplies</p><h2>Pack</h2></div><span id="pack-count">0 / 12 slots</span></div>
+          <ul id="equipment-list" class="equipment-list"></ul>
+          <ul id="inventory-list" class="inventory-list"></ul>
+        </section>
+        <section class="surface crafting-card">
+          <div class="map-heading"><div><p class="eyebrow">Preparation</p><h2>Crafting</h2></div><span>At the workbench</span></div>
+          <div id="crafting-panel"></div>
+        </section>
+        <section class="surface record-card">
+          <div class="map-heading"><div><p class="eyebrow">Expedition log</p><h2>Recent events</h2></div></div>
+          <ol id="event-log" class="event-log"></ol>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="slice-footer">
+      <p id="action-status" role="status" aria-live="polite">Actions only advance when selected.</p>
+      <div><span id="save-status">Progress saved</span><button type="button" id="export-save" class="quiet-button">Export save</button><button type="button" id="options" class="quiet-button">Release launcher</button></div>
+    </footer>
+  </main>
+</body>
+</html>
