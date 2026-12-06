@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#101815">
+  <meta name="description" content="Explore a seeded labyrinth, craft supplies, and fight through individual initiative turns.">
+  <script src="./emergency-diagnostics.js"></script>
+  <link rel="icon" href="./icons/dungeon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/dungeon-192.png">
+  <title>Dungeon · Experimental slice</title>
+  <script type="module" crossorigin src="./assets/index-C7zs6PTr.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/diagnostics-3RL9zXjd.js">
+</head>
+<body>
+  <main class="slice-shell">
+    <header class="slice-header">
+      <div><p class="eyebrow">Experimental gameplay slice</p><h1>Dungeon</h1></div>
+      <div class="header-meta"><span id="expedition-label">Floor 1 · Expedition 1</span><span id="gold-count">0 gold · 0 souls</span></div>
+    </header>
+
+    <nav id="workspace-toolbar" class="workspace-toolbar" aria-label="Workspace layouts">
+      <span class="toolbar-label">Workspace</span>
+      <button type="button" class="mini-button" data-layout="overview" aria-pressed="true">Overview</button>
+      <button type="button" class="mini-button" data-layout="combat" aria-pressed="false">Combat</button>
+      <button type="button" class="mini-button" data-layout="content" aria-pressed="false">Content</button>
+      <button type="button" class="mini-button" data-layout="testing" aria-pressed="false">Testing</button>
+      <button type="button" class="mini-button" data-layout-reset>Reset layout</button>
+      <button type="button" id="fullscreen" class="mini-button">Fullscreen</button>
+    </nav>
+
+    <div id="workspace-root" class="workspace-grid" data-layout="overview">
+      <section class="workspace-panel surface" data-workspace-panel="party" data-panel-label="Party" aria-labelledby="party-heading">
+        <header class="panel-heading" data-panel-handle><div><p class="eyebrow">Active roster and controls</p><h2 id="party-heading">Party</h2></div><div class="panel-tools"><button type="button" class="mini-button" data-panel-collapse aria-expanded="true">Collapse</button><button type="button" class="mini-button" data-panel-hide>Hide</button></div></header>
+        <div class="panel-content" data-panel-content>
+          <div id="party-status" class="party-status"></div>
+          <div id="party-roster" class="party-roster"></div>
+          <fieldset class="assistance-controls"><legend>Optional assisted play</legend>
+            <label><input type="checkbox" id="assisted-enabled"> Enable one assisted action at a time</label>
+            <button type="button" id="assisted-action" class="quiet-button">Apply suggested action</button>
+            <label><input type="checkbox" id="companion-enabled"> Enable companion decisions</label>
+            <button type="button" id="manual-control" class="mini-button">Manual control</button>
+            <small>Both options start off. Companion choices run only after you submit an action and can be stopped here.</small>
+          </fieldset>
+        </div><button type="button" class="resize-grip" data-panel-resize aria-label="Resize party panel"></button>
+      </section>
+
+      <section class="workspace-panel surface" data-workspace-panel="world" data-panel-label="World" aria-labelledby="world-heading">
+        <header class="panel-heading" data-panel-handle><div><p class="eyebrow">Current location</p><h2 id="world-heading">World</h2></div><div class="panel-tools"><button type="button" class="mini-button" data-panel-collapse aria-expanded="true">Collapse</button><button type="button" class="mini-button" data-panel-hide>Hide</button></div></header>
+        <div class="panel-content" data-panel-content>
+          <p id="world-status" class="world-status" role="status" aria-live="polite"></p>
+          <div id="phaser-stage" class="phaser-stage" aria-label="Read-only Phaser exploration or battlefield view"></div>
+          <section id="exploration-section" class="exploration-section">
+            <div class="section-heading"><div><h3 id="location-name">Broken portal</h3></div><span class="compass-mark" aria-hidden="true">✦</span></div>
+            <p id="location-description" class="location-description"></p>
+            <div id="room-actions" class="room-actions" hidden></div>
+            <div id="selective-loot" class="selective-loot" hidden></div>
+            <section id="deployment-controls" class="deployment-controls" hidden><h3>Starting positions</h3><div id="deployment-options"></div></section>
+            <div class="map-heading"><div><p class="eyebrow">First floor</p><h3>Connected locations</h3></div><span>Seeded route</span></div>
+            <ol id="route-map" class="route-map" aria-label="Connected labyrinth locations"></ol>
+            <section id="new-expedition-panel" class="completion-panel" hidden>
+              <div><p class="eyebrow">Expedition complete</p><h3>The stair is open</h3><p>Start another seeded expedition. Camp membership and stored resources are retained.</p></div>
+              <button type="button" id="new-expedition" class="primary-button">Generate next expedition</button>
+            </section>
+          </section>
+          <p id="action-status" class="action-status" role="status" aria-live="polite">Actions only advance when selected.</p>
+        </div><button type="button" class="resize-grip" data-panel-resize aria-label="Resize world panel"></button>
+      </section>
+
+      <section class="workspace-panel surface" data-workspace-panel="battle" data-panel-label="Battlefield" aria-labelledby="turn-heading">
+        <header class="panel-heading" data-panel-handle><div><p class="eyebrow">Encounter</p><h2 id="turn-heading">Your turn</h2></div><div class="panel-tools"><button type="button" class="mini-button" data-panel-collapse aria-expanded="true">Collapse</button><button type="button" class="mini-button" data-panel-hide>Hide</button></div></header>
+        <div class="panel-content" data-panel-content>
+          <p id="combat-guidance" class="location-description"></p>
+          <div id="battle-section" class="battle-section" hidden>
+            <div id="battlefield" class="battlefield" role="group" aria-label="Shared battlefield grid"></div>
+            <div id="battle-actions" class="battle-actions"></div>
+          </div>
+        </div><button type="button" class="resize-grip" data-panel-resize aria-label="Resize battlefield panel"></button>
+      </section>
+
+      <section class="workspace-panel surface" data-workspace-panel="initiative" data-panel-label="Initiative" aria-labelledby="initiative-heading">
+        <header class="panel-heading" data-panel-handle><div><p class="eyebrow">Turn order</p><h2 id="initiative-heading">Initiative</h2></div><div class="panel-tools"><button type="button" class="mini-button" data-panel-collapse aria-expanded="true">Collapse</button><button type="button" class="mini-button" data-panel-hide>Hide</button></div></header>
+        <div class="panel-content" data-panel-content><ol id="initiative-order" class="initiative-order"></ol></div><button type="button" class="resize-grip" data-panel-resize aria-label="Resize initiative panel"></button>
+      </section>
+
+      <section class="workspace-panel surface" data-workspace-panel="inventory" data-panel-label="Inventory" aria-labelledby="inventory-heading">
+        <header class="panel-heading" data-panel-handle><div><p class="eyebrow">Supplies</p><h2 id="inventory-heading">Inventory</h2></div><div class="panel-tools"><button type="button" class="mini-button" data-panel-collapse aria-expanded="true">Collapse</button><button type="button" class="mini-button" data-panel-hide>Hide</button></div></header>
+        <div class="panel-content" data-panel-content>
+          <div class="map-heading"><span id="pack-count">0 / 12 pack slots</span></div>
+          <ul id="equipment-list" class="equipment-list"></ul><ul id="inventory-list" class="inventory-list"></ul>
+          <section id="camp-storage" class="camp-storage" hidden><h3>Camp storage</h3><p>Separate persistent container · 12 slots</p><ul id="storage-list" class="inventory-list"></ul></section>
+        </div><button type="button" class="resize-grip" data-panel-resize aria-label="Resize inventory panel"></button>
+      </section>
+
+      <section class="workspace-panel surface" data-workspace-panel="crafting" data-panel-label="Crafting" aria-labelledby="crafting-heading">
+        <header class="panel-heading" data-panel-handle><div><p class="eyebrow">Preparation</p><h2 id="crafting-heading">Crafting</h2></div><div class="panel-tools"><button type="button" class="mini-button" data-panel-collapse aria-expanded="true">Collapse</button><button type="button" class="mini-button" data-panel-hide>Hide</button></div></header>
+        <div class="panel-content" data-panel-content><div id="crafting-panel"></div></div><button type="button" class="resize-grip" data-panel-resize aria-label="Resize crafting panel"></button>
+      </section>
+
+      <section class="workspace-panel surface" data-workspace-panel="events" data-panel-label="Events" aria-labelledby="events-heading">
+        <header class="panel-heading" data-panel-handle><div><p class="eyebrow">Expedition record</p><h2 id="events-heading">Events</h2></div><div class="panel-tools"><button type="button" class="mini-button" data-panel-collapse aria-expanded="true">Collapse</button><button type="button" class="mini-button" data-panel-hide>Hide</button></div></header>
+        <div class="panel-content" data-panel-content><ol id="event-log" class="event-log"></ol></div><button type="button" class="resize-grip" data-panel-resize aria-label="Resize events panel"></button>
+      </section>
+
+      <section class="workspace-panel surface" data-workspace-panel="inspector" data-panel-label="Inspector" aria-labelledby="inspector-heading">
+        <header class="panel-heading" data-panel-handle><div><p class="eyebrow">Read-only state view</p><h2 id="inspector-heading">Inspector</h2></div><div class="panel-tools"><button type="button" class="mini-button" data-panel-collapse aria-expanded="true">Collapse</button><button type="button" class="mini-button" data-panel-hide>Hide</button></div></header>
+        <div class="panel-content" data-panel-content>
+          <label for="inspect-entity">Inspect an entity</label><select id="inspect-entity"></select>
+          <pre id="runtime-inspector" class="runtime-inspector" aria-live="polite"></pre>
+        </div><button type="button" class="resize-grip" data-panel-resize aria-label="Resize inspector panel"></button>
+      </section>
+    </div>
+
+    <footer class="slice-footer">
+      <div><span id="save-status">Progress saved</span><button type="button" id="export-save" class="quiet-button">Export save</button><button type="button" id="options" class="quiet-button">Release launcher</button></div>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "id": "dungeon-0.1.61",
+  "version": "0.1.61",
+  "entry": "index.html",
+  "webManifest": "manifest.webmanifest",
+  "bytesLabel": "1.3 MiB",
+  "bytes": 1347443,
+  "saveFormat": "dungeon-expedition-v14",
+  "compatibleSaveFormats": [
+    "dungeon-expedition-v1",
+    "dungeon-expedition-v2",
+    "dungeon-expedition-v3",
+    "dungeon-expedition-v4",
+    "dungeon-expedition-v5",
+    "dungeon-expedition-v6",
+    "dungeon-expedition-v7",
+    "dungeon-expedition-v8",
+    "dungeon-expedition-v9",
+    "dungeon-expedition-v10",
+    "dungeon-expedition-v11",
+    "dungeon-expedition-v12",
+    "dungeon-expedition-v13",
+    "dungeon-expedition-v14",
+    "legacy-unversioned"
+  ],
+  "provenance": {
+    "kind": "launcher-native release",
+    "sourceVersion": "0.1.61"
+  },
+  "files": [
+    {
+      "path": "assets/diagnostics-3RL9zXjd.js",
+      "size": 3377,
+      "sha256": "c8896c7f2d19bcf4fd74068031b578fa2c733ec18dc01eb88486e7870e185b81"
+    },
+    {
+      "path": "assets/index-C7zs6PTr.js",
+      "size": 8555,
+      "sha256": "037d4dfb143146d2dff27b0ded12ae843407602df1011a17410e9c22cd8bcbb2"
+    },
+    {
+      "path": "assets/main-Bsh8yYRk.js",
+      "size": 1242425,
+      "sha256": "4fde8c58d20d275491b6b51701b54a349a5acfa6bcd7f94cb1f096100b7d6769"
+    },
+    {
+      "path": "assets/main-DwIhKbpc.css",
+      "size": 15689,
+      "sha256": "5fde9f7dc9c36caf16c020cfcc8a738fcd0e11cec1b5c958d276538abe21760a"
+    },
+    {
+      "path": "assets/recovery-provenance-CCbV3bsJ.js",
+      "size": 774,
+      "sha256": "a5883a480b7c1f952ba721aca9185ef1e27580ce9e906ac62d0d257489667fa9"
+    },
+    {
+      "path": "assets/recovery-save-gate-QOhVnBGz.js",
+      "size": 849,
+      "sha256": "b00b1c18135b6ce9675f5e75e265283b368ed9fc4e0734842c97f9272817d611"
+    },
+    {
+      "path": "assets/save-file-YGduQvZR.js",
+      "size": 47179,
+      "sha256": "a0b6e7d1b3d23c4ebce85b63d1d535dfb0b0016ad46c67b6006e0b5012c6e770"
+    },
+    {
+      "path": "emergency-diagnostics.js",
+      "size": 2597,
+      "sha256": "b11f7766fe86edc30c341cf059231ce6f8a0c82cf663cc84a3a98e447fe1d3e2"
+    },
+    {
+      "path": "icons/dungeon-192.png",
+      "size": 2846,
+      "sha256": "eadb3fb3306fa978d7632d3859025510149f2fcc217e65ae78fec604bbfd1d7b"
+    },
+    {
+      "path": "icons/dungeon-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "icons/dungeon-maskable-512.png",
+      "size": 5663,
+      "sha256": "4aacac45d4df3f46c6f0e8c70a2a78ff05cded094a9a04e272c0bcbc70468a57"
+    },
+    {
+      "path": "index.html",
+      "size": 11116,
+      "sha256": "9fc2076ca31f6054117941c5913d30f1cc13027e46220e5fe5e9ca97cb5ccc36"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "size": 710,
+      "sha256": "429e26dcb958030efcb2bfa44d538b820f831ea478570e60742edbfc0ff54a08"
+    }
+  ]
+}
